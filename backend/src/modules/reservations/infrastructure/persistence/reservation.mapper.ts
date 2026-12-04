@@ -1,0 +1,55 @@
+import {
+  ReservationStatus as PrismaReservationStatus,
+  ReservationEventType as PrismaEventType,
+} from '@prisma/client';
+import {
+  Reservation,
+  ReservationEventType,
+  ReservationStatus,
+} from '../../domain/reservation.entity';
+
+export type ReservationRow = {
+  id: string;
+  resourceId: string;
+  userId: string;
+  startAt: Date;
+  endAt: Date;
+  status: PrismaReservationStatus;
+  createdAt: Date;
+  resource?: { name: string; type: string; site: string } | null;
+  user?: { name: string } | null;
+};
+
+export function toDomainStatus(
+  status: PrismaReservationStatus,
+): ReservationStatus {
+  return status as unknown as ReservationStatus;
+}
+
+export function toPrismaStatus(
+  status: ReservationStatus,
+): PrismaReservationStatus {
+  return status;
+}
+
+export function toPrismaEventType(
+  eventType: ReservationEventType,
+): PrismaEventType {
+  return eventType;
+}
+
+export function mapReservation(row: ReservationRow): Reservation {
+  return new Reservation(
+    row.id,
+    row.resourceId,
+    row.userId,
+    row.startAt,
+    row.endAt,
+    toDomainStatus(row.status),
+    row.createdAt,
+    row.resource?.name,
+    row.resource?.type,
+    row.resource?.site,
+    row.user?.name,
+  );
+}

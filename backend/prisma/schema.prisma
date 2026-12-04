@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+
+  @@map("role")
+}
+
+enum ResourceType {
+  MEETING_ROOM
+  AV_EQUIPMENT
+  VISITOR_PARKING
+
+  @@map("resource_type")
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  CANCELLED
+  RELEASED
+
+  @@map("reservation_status")
+}
+
+enum ReservationEventType {
+  CREATED
+  CANCELLED
+  RELEASED
+
+  @@map("reservation_event_type")
+}
+
+model User {
+  id                String              @id @default(uuid()) @map("id")
+  name              String              @map("name")
+  email             String              @unique @map("email")
+  passwordHash      String              @map("password_hash")
+  role              Role                @default(USER) @map("role")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  reservations      Reservation[]
+  reservationEvents ReservationEvent[]
+  refreshTokens     RefreshToken[]
+
+  @@map("users")
+}
+
+model Resource {
+  id           String        @id @default(uuid()) @map("id")
+  name         String        @map("name")
+  type         ResourceType  @map("type")
+  site         String        @map("site")
+  description  String?       @map("description")
+  active       Boolean       @default(true) @map("active")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  reservations Reservation[]
+
+  @@map("resources")
+}
+
+model Reservation {
+  id         String            @id @default(uuid()) @map("id")
+  resourceId String            @map("resource_id")
+  userId     String            @map("user_id")
+  startAt    DateTime          @db.Timestamptz() @map("start_at")
+  endAt      DateTime          @db.Timestamptz() @map("end_at")
+  status     ReservationStatus @default(CONFIRMED) @map("status")
+  createdAt  DateTime          @default(now()) @map("created_at")
+  updatedAt  DateTime          @updatedAt @map("updated_at")
+  resource   Resource          @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  user       User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  events     ReservationEvent[]
+
+  @@index([resourceId, startAt, endAt])
+  @@index([userId, startAt])
+  @@index([status])
+  @@map("reservations")
+}
+
+model ReservationEvent {
+  id            String                @id @default(uuid()) @map("id")
+  reservationId String                @map("reservation_id")
+  actorUserId   String                @map("actor_user_id")
+  eventType     ReservationEventType  @map("event_type")
+  details       Json?                 @map("details")
+  createdAt     DateTime              @default(now()) @map("created_at")
+  reservation   Reservation           @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  actor         User                  @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([reservationId])
+  @@map("reservation_events")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @map("id")
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}

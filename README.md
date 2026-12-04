@@ -1,0 +1,128 @@
+# Sistema de reservas Soclifar
+
+Primera versión de un sistema de reservas de recursos compartidos (salas de reunión, equipos
+audiovisuales, estacionamientos de visita) para una organización de ~800 personas.
+
+Ejercicio técnico — MVP funcional con foco en integridad de datos, concurrencia, autorización
+y trazabilidad. Ver [`DECISIONS.md`](./DECISIONS.md), [`AI-USAGE.md`](./AI-USAGE.md) y
+[`TESTING.md`](./TESTING.md).
+
+## Stack
+
+| Pieza | Tecnología |
+|---|---|
+| Frontend | Next.js 16 (App Router) + Tailwind CSS v4 + shadcn/ui, puerto **3000** |
+| Backend | NestJS 11 (clean architecture), puerto **4000** |
+| Base de datos | PostgreSQL 16 (docker compose) + Prisma ORM |
+| Auth | JWT real: access token (15 min) + refresh token rotatorio (7 días, cookie httpOnly) |
+
+## Requisitos
+
+- Node.js **>= 20** y npm (probado con Node 20.11).
+- Docker con Docker Desktop corriendo (para PostgreSQL).
+
+## Levantar el proyecto
+
+```bash
+# 1. Instalar dependencias (monorepo npm workspaces)
+npm install
+
+# 2. Configurar variables de entorno
+cp backend/.env.example backend/.env          # edita JWT_SECRET (ej: openssl rand -hex 32)
+cp frontend/.env.example frontend/.env.local  # NEXT_PUBLIC_API_URL (ya apunta a :4000)
+
+# 3. Levantar PostgreSQL
+npm run db:up
+
+# 4. Aplicar migraciones y seed (usuarios demo + recursos)
+npm run db:migrate
+npm run db:seed
+
+# 5. Levantar backend y frontend (2 terminales)
+npm run dev:api
+npm run dev:web
+```
+
+- Frontend: http://localhost:3000
+- API: http://localhost:4000
+
+### Usuarios demo (seed)
+
+| Rol | Email | Contraseña |
+|---|---|---|
+| Administrador | `admin@demo.cl` | `Admin123!` |
+| Usuario | `user@demo.cl` | `User123!` |
+
+También puedes registrarte desde la UI (`/registro`), el rol nuevo es `USER`.
+
+## Flujo funcional
+
+1. **Disponibilidad** (`/`): lista de recursos activos, vista diaria o semanal con slots de 15 min
+   (08:00–19:00, hora de Santiago), selección de slot → modal de reserva.
+2. **Mis reservas** (`/mis-reservas`): próximas e históricas, cancelar reservas futuras propias.
+3. **Administración** (`/admin`, solo rol ADMIN): gestionar recursos (crear/editar/activar-desactivar),
+   vista de reservas con liberación, y dashboard de utilización (horas confirmadas, % ocupación,
+   top recursos, desglose por tipo).
+
+## Reglas de negocio
+
+- Intervalos semiabiertos `[startAt, endAt)`: terminar a las 10:00 permite empezar a las 10:00.
+- Almacenamiento UTC; validación de horario hábil en `America/Santiago` (lunes a viernes, 08:00–19:00).
+- Granularidad 15 min · anticipación mínima 15 min · duración máxima 4 horas (medida en hora local).
+- No se puede reservar en el pasado ni recursos inactivos.
+- Estados: `CONFIRMED → CANCELLED` (dueño, solo futuras) o `CONFIRMED → RELEASED` (admin).
+- Canceladas/liberadas no bloquean disponibilidad.
+- Cada transición inserta un `ReservationEvent` (auditoría append-only) en la misma transacción.
+
+## No-solapamiento (regla crítica)
+
+La base de datos es la última barrera: restricción `EXCLUDE` de PostgreSQL (`btree_gist`) que
+impide que dos reservas `CONFIRMED` del mismo recurso se solapen. Dos intentos concurrentes por
+el mismo recurso/horario terminan en exactamente **un 201 y un 409** (verificado con test e2e).
+Detalle completo en `DECISIONS.md`.
+
+## Auth (JWT real)
+
+- `POST /auth/register` · `POST /auth/login` · `POST /auth/refresh` (rotación) · `POST /auth/logout` · `GET /auth/me`.
+- Access token: JWT Bearer de 15 min, en memoria del frontend (nunca en localStorage).
+- Refresh token: opaco, cookie httpOnly (`SameSite=Lax`, `path=/auth`), 7 días, con **rotación**:
+  cada refresh revoca el anterior; en DB se guarda solo el hash sha256.
+- Contraseñas con bcrypt (cost 12), mínimo 8 caracteres. El guard carga el usuario real desde DB
+  y el ownership siempre se valida desde el `sub` del JWT, nunca desde el body.
+- Sin rate-limiting (deuda técnica documentada en `DECISIONS.md`).
+
+## Contrato API
+
+- `GET /resources` · `GET /resources/:id/availability?from&to`
+- `POST /reservations` · `GET /reservations/me` · `POST /reservations/:id/cancel`
+- `GET /admin/reservations?resourceId&status&from&to` · `POST /admin/reservations/:id/release`
+- `GET /admin/resources` · `POST /admin/resources` · `PATCH /admin/resources/:id`
+- `GET /admin/dashboard?from&to`
+
+Códigos: 400 reglas/validación · 401 no autenticado · 403 rol/ownership · 404 no existe · 409 conflicto/estado/solapamiento.
+
+## Tests
+
+```bash
+npm test              # backend: unit (47 tests) — reglas, TimeRange, transiciones, use cases
+npm run test:e2e      # backend: e2e contra Postgres real (28 tests) — incluye CONCURRENCIA
+npm run lint          # eslint backend + frontend
+npm run build         # build ambos proyectos
+```
+
+Los e2e requieren `npm run db:up` + migraciones aplicadas y limpian las reservas de usuarios
+`@demo.cl` antes de correr. Estrategia completa en [`TESTING.md`](./TESTING.md).
+
+## Estructura
+
+```
+backend/   NestJS — clean architecture por dominio (domain → application → infrastructure → presentation)
+frontend/  Next.js — screaming architecture (features/) + capas Component → Hook → Service → http-client
+AGENTS.md  Instrucciones y convenciones del proyecto (fuente de verdad de decisiones)
+```
+
+## Notas de seguridad (producción)
+
+- `JWT_SECRET` debe ser un secreto fuerte y no commiteado (está en `.env`, ignorado por git).
+- Falta por diseño: rate-limiting, lockout de intentos, HTTPS, refresh revocado en cascada.
+  Ver "Deuda técnica" en `DECISIONS.md`.
