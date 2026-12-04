@@ -91,7 +91,7 @@ function ResourceForm({ open, onOpenChange, initial, pending, onSubmit }: Resour
               onValueChange={(value) => setForm({ ...form, type: value as ResourceType })}
             >
               <SelectTrigger id="resource-type">
-                <SelectValue />
+                <SelectValue>{RESOURCE_TYPE_LABELS[form.type]}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {(Object.keys(RESOURCE_TYPE_LABELS) as ResourceType[]).map((type) => (
@@ -173,7 +173,7 @@ export function ResourcesManager() {
       ) : resources.length === 0 ? (
         <EmptyState title="Sin recursos" description="Crea el primer recurso para empezar." />
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border bg-surface">
+        <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
           <Table>
             <TableHeader>
               <TableRow>

@@ -21,6 +21,8 @@ export function useAvailability({ resourceId, from, to, enabled }: UseAvailabili
       return;
     }
     let active = true;
+    setLoading(true);
+    setError(null);
     availabilityService
       .get(resourceId, from, to)
       .then((data) => {

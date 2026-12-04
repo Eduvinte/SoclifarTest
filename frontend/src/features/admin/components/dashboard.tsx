@@ -8,17 +8,27 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Button } from '@/shared/ui/button';
 import { Alert } from '@/shared/ui/alert';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import {
+  BarChart3Icon,
+  CalendarCheck2Icon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  Clock3Icon,
+  type LucideIcon,
+} from 'lucide-react';
 
-function StatCard({ title, value, hint }: { title: string; value: string; hint: string }) {
+function StatCard({ title, value, hint, icon: Icon }: { title: string; value: string; hint: string; icon: LucideIcon }) {
   return (
     <Card>
-      <CardHeader className="pb-1">
+      <CardHeader className="grid grid-cols-[1fr_auto] items-start pb-1">
         <CardTitle className="text-sm font-medium text-text-muted">{title}</CardTitle>
+        <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
       </CardHeader>
       <CardContent>
-        <span className="text-2xl font-semibold tabular-nums">{value}</span>
-        <span className="block text-xs text-text-muted">{hint}</span>
+        <span className="text-3xl font-bold tracking-tight tabular-nums">{value}</span>
+        <span className="mt-1 block text-xs text-text-muted">{hint}</span>
       </CardContent>
     </Card>
   );
@@ -60,7 +70,7 @@ export function Dashboard() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-2 shadow-sm">
         <Button variant="outline" size="icon" onClick={() => changeWeek(-1)} aria-label="Semana anterior">
           <ChevronLeftIcon />
         </Button>
@@ -83,16 +93,19 @@ export function Dashboard() {
               title="Reservas confirmadas"
               value={String(data.totals.reservations)}
               hint="En la semana seleccionada"
+              icon={CalendarCheck2Icon}
             />
             <StatCard
               title="Horas reservadas"
               value={minutesToHours(data.totals.reservedMinutes)}
               hint={`De ${minutesToHours(data.totals.businessMinutes)} hábiles por recurso`}
+              icon={Clock3Icon}
             />
             <StatCard
               title="Ocupación"
               value={`${data.totals.utilizationPercent}%`}
               hint="Horas confirmadas vs horario hábil"
+              icon={BarChart3Icon}
             />
           </div>
 
@@ -112,7 +125,7 @@ export function Dashboard() {
                         {resource.reservations} reservas · {minutesToHours(resource.reservedMinutes)}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-alt">
+                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-alt">
                       <div
                         className="h-full rounded-full bg-primary"
                         style={{ width: `${Math.min(100, resource.utilizationPercent)}%` }}

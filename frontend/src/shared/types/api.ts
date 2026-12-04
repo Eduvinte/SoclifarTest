@@ -21,6 +21,7 @@ export interface Resource {
 }
 
 export type ReservationStatus = 'CONFIRMED' | 'CANCELLED' | 'RELEASED';
+export type ReservationEventType = 'CREATED' | 'CANCELLED' | 'RELEASED';
 
 export interface Reservation {
   id: string;
@@ -34,6 +35,29 @@ export interface Reservation {
   resourceType?: ResourceType;
   resourceSite?: string;
   userName?: string;
+}
+
+export interface ReservationAuditEvent {
+  id: string;
+  reservationId: string;
+  eventType: ReservationEventType;
+  details: unknown;
+  createdAt: string;
+  actor: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  reservation: {
+    id: string;
+    startAt: string;
+    endAt: string;
+    status: ReservationStatus;
+    resourceName: string;
+    resourceSite: string;
+    userName: string;
+    userEmail: string;
+  };
 }
 
 export interface BusyInterval {

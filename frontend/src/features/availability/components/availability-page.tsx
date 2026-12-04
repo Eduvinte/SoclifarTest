@@ -13,16 +13,28 @@ import {
   zonedBusinessDayRange,
 } from '@/shared/lib/dates';
 import { BUSINESS_END_HOUR, BUSINESS_START_HOUR, RESOURCE_TYPE_LABELS, SLOT_MINUTES } from '@/shared/lib/constants';
-import { Button } from '@/shared/ui/button';
-import { Card, CardContent } from '@/shared/ui/card';
+import { Button, buttonVariants } from '@/shared/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { Spinner } from '@/shared/ui/spinner';
 import { Alert } from '@/shared/ui/alert';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Calendar } from '@/shared/ui/calendar';
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  CalendarCheck2Icon,
+  CalendarIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  Building2Icon,
+  Clock3Icon,
+  InfoIcon,
+  MapPinIcon,
+} from 'lucide-react';
 import Link from 'next/link';
+import { cn } from '@/shared/lib/utils';
 
 interface SelectedRange {
   startAt: Date;
@@ -42,15 +54,19 @@ function buildDaySlots(localDay: Date, isBusy: (start: Date, end: Date) => boole
 }
 
 const weekdayShort = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const monthShort = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
 
 export function AvailabilityPage() {
-  const { resources, loading: loadingResources, error: resourcesError } = useResources();
   const { status } = useAuth();
+  const isAuthenticated = status === 'authenticated';
+  const { resources, loading: loadingResources, error: resourcesError } = useResources({
+    enabled: isAuthenticated,
+  });
 
   const [resourceId, setResourceId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date(0));
-  const [view, setView] = useState<'day' | 'week'>('day');
+  const [view, setView] = useState<'day' | 'week'>('week');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedRange, setSelectedRange] = useState<SelectedRange | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -63,6 +79,7 @@ export function AvailabilityPage() {
   }, []);
 
   const activeResourceId = resourceId ?? resources[0]?.id ?? null;
+  const activeResource = resources.find((resource) => resource.id === activeResourceId);
 
   const weekStart = useMemo(() => {
     const day = localWeekday(selectedDate); // 0 domingo
@@ -73,7 +90,7 @@ export function AvailabilityPage() {
 
   const range = useMemo(() => {
     const weekEnd = new Date(weekStart);
-    weekEnd.setDate(weekEnd.getDate() + 6);
+    weekEnd.setDate(weekEnd.getDate() + 4);
     const { from } = zonedBusinessDayRange(weekStart);
     const { to } = zonedBusinessDayRange(weekEnd);
     return { from, to };
@@ -83,7 +100,7 @@ export function AvailabilityPage() {
     resourceId: activeResourceId,
     from: range.from,
     to: range.to,
-    enabled: activeResourceId !== null,
+    enabled: isAuthenticated && activeResourceId !== null,
   });
 
   const columns: SlotColumn[] = useMemo(() => {
@@ -97,17 +114,19 @@ export function AvailabilityPage() {
           key: 'day',
           title: formatDateShort(day),
           subtitle: weekdayShort[localWeekday(day)],
+          date: day,
           slots: buildDaySlots(day, isBusy),
         },
       ];
     }
-    return Array.from({ length: 7 }, (_, i) => {
+    return Array.from({ length: 5 }, (_, i) => {
       const day = new Date(weekStart);
       day.setDate(day.getDate() + i);
       return {
         key: day.toISOString(),
         title: weekdayShort[localWeekday(day)],
-        subtitle: formatDateShort(day),
+        subtitle: `${day.getDate()} ${monthShort[day.getMonth()]}`,
+        date: day,
         slots: buildDaySlots(day, isBusy),
       };
     });
@@ -124,35 +143,81 @@ export function AvailabilityPage() {
     setSelectedDate(next);
   };
 
+  const workweekEnd = useMemo(() => {
+    const friday = new Date(weekStart);
+    friday.setDate(friday.getDate() + 4);
+    return friday;
+  }, [weekStart]);
+
+  if (status === 'loading') {
+    return (
+      <div className="flex justify-center py-16">
+        <Spinner aria-label="Comprobando sesión" className="size-6" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="grid min-h-[calc(100vh-11rem)] place-items-center py-8">
+        <Card className="w-full max-w-2xl text-center shadow-md">
+          <CardHeader className="items-center gap-3 px-6 pt-4">
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+              <CalendarCheck2Icon className="size-7" aria-hidden="true" />
+            </span>
+            <CardTitle className="text-2xl font-bold sm:text-3xl">Reserva recursos sin complicaciones</CardTitle>
+            <p className="max-w-lg text-sm leading-6 text-text-muted sm:text-base">
+              Consulta disponibilidad, organiza tus próximas reservas y encuentra el horario que necesitas desde un solo lugar.
+            </p>
+          </CardHeader>
+          <CardContent className="flex flex-col items-center gap-4 pb-4">
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Link href="/login" className={cn(buttonVariants({ size: 'lg' }), 'min-w-40')}>
+                Iniciar sesión
+                <ArrowRightIcon />
+              </Link>
+              <Link href="/registro" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'min-w-40')}>
+                Crear cuenta
+              </Link>
+            </div>
+            <p className="flex items-center gap-2 text-xs text-text-muted">
+              <Clock3Icon className="size-4" aria-hidden="true" />
+              Reservas de lunes a viernes, de {BUSINESS_START_HOUR}:00 a {BUSINESS_END_HOUR}:00
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Disponibilidad</h1>
-        <p className="text-sm text-text-muted">
-          Horario hábil: {BUSINESS_START_HOUR}:00 – {BUSINESS_END_HOUR}:00 · slots de {SLOT_MINUTES} min · máximo 4
-          horas por reserva
-        </p>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold text-primary">Calendario de recursos</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Disponibilidad</h1>
+          <p className="text-sm leading-6 text-text-muted">Reserva y gestiona espacios y recursos de manera simple.</p>
+        </div>
+        <Link href="/mis-reservas" className={buttonVariants({ variant: 'outline' })}>
+          <CalendarCheck2Icon />
+          Ver mis reservas
+        </Link>
       </div>
 
-      {status === 'anonymous' ? (
-        <Alert role="alert">
-          <Link href="/login" className="font-medium underline">
-            Inicia sesión
-          </Link>{' '}
-          para reservar recursos.
-        </Alert>
-      ) : null}
-
-      <Card>
-        <CardContent className="flex flex-wrap items-end gap-3 py-4">
-          <div className="flex flex-col gap-2">
+      <Card className="overflow-visible">
+        <CardContent className="grid gap-4 py-1 lg:grid-cols-[minmax(220px,1fr)_auto_auto] lg:items-end">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label>Recurso</Label>
             {loadingResources ? (
-              <Skeleton className="h-9 w-56" />
+              <Skeleton className="h-10 w-full" />
             ) : (
               <Select value={activeResourceId ?? ''} onValueChange={setResourceId}>
-                <SelectTrigger className="w-64">
-                  <SelectValue placeholder="Selecciona un recurso" />
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Selecciona un recurso">
+                    {activeResource
+                      ? `${activeResource.name} · ${RESOURCE_TYPE_LABELS[activeResource.type]}`
+                      : 'Selecciona un recurso'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {resources.map((resource) => (
@@ -165,20 +230,27 @@ export function AvailabilityPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="relative grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2">
             <Button variant="outline" size="icon" onClick={() => changeDay(view === 'day' ? -1 : -7)} aria-label="Anterior">
               <ChevronLeftIcon />
             </Button>
             <Button
               variant="outline"
-              className="min-w-40"
+              className="min-w-0 overflow-hidden px-2 sm:px-4"
               onClick={() => setCalendarOpen((open) => !open)}
             >
               <CalendarIcon />
-              {view === 'day' ? formatDateLong(selectedDate) : `Semana del ${formatDateShort(weekStart)}`}
+              <span className="truncate sm:hidden">
+                {view === 'day' ? formatDateShort(selectedDate) : `${weekStart.getDate()}–${workweekEnd.getDate()} ${monthShort[workweekEnd.getMonth()]}`}
+              </span>
+              <span className="hidden truncate sm:inline">
+                {view === 'day'
+                  ? formatDateLong(selectedDate)
+                  : `${formatDateShort(weekStart)} – ${formatDateShort(workweekEnd)}`}
+              </span>
             </Button>
             {calendarOpen ? (
-              <div className="absolute z-10 mt-56">
+              <div className="absolute left-10 top-12 z-50 rounded-xl bg-surface shadow-md">
                 <Calendar
                   mode="single"
                   selected={selectedDate}
@@ -196,7 +268,7 @@ export function AvailabilityPage() {
             </Button>
           </div>
 
-          <div className="flex gap-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-alt p-1">
             <Button variant={view === 'day' ? 'default' : 'outline'} onClick={() => setView('day')}>
               Día
             </Button>
@@ -210,15 +282,61 @@ export function AvailabilityPage() {
       {resourcesError ? <Alert variant="destructive">{resourcesError}</Alert> : null}
       {availabilityError ? <Alert variant="destructive">{availabilityError}</Alert> : null}
 
-      {loadingResources ? (
-        <Skeleton className="h-64 w-full" />
-      ) : resources.length === 0 ? (
-        <EmptyState title="No hay recursos disponibles" description="Pide al administrador que cree recursos." />
-      ) : loadingAvailability ? (
-        <Skeleton className="h-64 w-full" />
-      ) : (
-        <SlotGrid columns={columns} onSelect={selectRange} selected={selectedRange} />
-      )}
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div id="availability-calendar" className="min-w-0">
+          {loadingResources ? (
+            <Skeleton className="h-[560px] w-full" />
+          ) : resources.length === 0 ? (
+            <EmptyState title="No hay recursos disponibles" description="Pide al administrador que cree recursos." />
+          ) : loadingAvailability ? (
+            <Skeleton className="h-[560px] w-full" />
+          ) : (
+            <SlotGrid columns={columns} onSelect={selectRange} selected={selectedRange} activeDate={selectedDate} />
+          )}
+        </div>
+
+        {activeResource ? (
+          <aside className="flex flex-col gap-4">
+            <Card>
+              <CardHeader>
+                <span className="mb-1 flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                  <Building2Icon className="size-5" aria-hidden="true" />
+                </span>
+                <CardTitle>{activeResource.name}</CardTitle>
+                <CardDescription>{RESOURCE_TYPE_LABELS[activeResource.type]}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 text-sm">
+                <p className="flex items-start gap-2 text-text-muted">
+                  <MapPinIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span><strong className="font-medium text-foreground">Sede:</strong> {activeResource.site}</span>
+                </p>
+                {activeResource.description ? (
+                  <p className="flex items-start gap-2 text-text-muted">
+                    <InfoIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span>{activeResource.description}</span>
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+
+            <Card className="bg-primary-soft/40">
+              <CardHeader>
+                <span className="mb-1 flex size-10 items-center justify-center rounded-xl bg-surface text-primary shadow-sm">
+                  <CalendarCheck2Icon className="size-5" aria-hidden="true" />
+                </span>
+                <CardTitle>Nueva reserva</CardTitle>
+                <CardDescription>Selecciona un bloque libre del calendario para continuar.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-2 rounded-xl bg-surface px-3 py-3 text-xs text-text-muted shadow-sm">
+                  <Clock3Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  {BUSINESS_START_HOUR}:00–{BUSINESS_END_HOUR}:00 · bloques de {SLOT_MINUTES} min · máximo 4 h
+                </div>
+              </CardContent>
+            </Card>
+          </aside>
+        ) : null}
+      </div>
 
       {activeResourceId && selectedRange ? (
         <ReservationFormDialog

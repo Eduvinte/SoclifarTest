@@ -31,14 +31,17 @@ npm install
 cp backend/.env.example backend/.env          # edita JWT_SECRET (ej: openssl rand -hex 32)
 cp frontend/.env.example frontend/.env.local  # NEXT_PUBLIC_API_URL (ya apunta a :4000)
 
-# 3. Levantar PostgreSQL
+# 3. Generar el cliente Prisma
+npm run db:generate
+
+# 4. Levantar PostgreSQL
 npm run db:up
 
-# 4. Aplicar migraciones y seed (usuarios demo + recursos)
+# 5. Aplicar migraciones y seed (usuarios demo + recursos)
 npm run db:migrate
 npm run db:seed
 
-# 5. Levantar backend y frontend (2 terminales)
+# 6. Levantar backend y frontend (2 terminales)
 npm run dev:api
 npm run dev:web
 ```
@@ -61,18 +64,21 @@ También puedes registrarte desde la UI (`/registro`), el rol nuevo es `USER`.
    (08:00–19:00, hora de Santiago), selección de slot → modal de reserva.
 2. **Mis reservas** (`/mis-reservas`): próximas e históricas, cancelar reservas futuras propias.
 3. **Administración** (`/admin`, solo rol ADMIN): gestionar recursos (crear/editar/activar-desactivar),
-   vista de reservas con liberación, y dashboard de utilización (horas confirmadas, % ocupación,
-   top recursos, desglose por tipo).
+   filtrar reservas por estado, liberar reservas y consultar el dashboard de utilización (horas
+   confirmadas, % ocupación, top recursos y desglose por tipo). La pestaña Auditoría muestra quién
+   creó, canceló o liberó una reserva y cuándo ocurrió.
 
 ## Reglas de negocio
 
 - Intervalos semiabiertos `[startAt, endAt)`: terminar a las 10:00 permite empezar a las 10:00.
 - Almacenamiento UTC; validación de horario hábil en `America/Santiago` (lunes a viernes, 08:00–19:00).
-- Granularidad 15 min · anticipación mínima 15 min · duración máxima 4 horas (medida en hora local).
+- Granularidad y duración mínima 15 min · anticipación mínima 15 min · duración máxima 4 horas
+  (medida en hora local).
 - No se puede reservar en el pasado ni recursos inactivos.
 - Estados: `CONFIRMED → CANCELLED` (dueño, solo futuras) o `CONFIRMED → RELEASED` (admin).
 - Canceladas/liberadas no bloquean disponibilidad.
-- Cada transición inserta un `ReservationEvent` (auditoría append-only) en la misma transacción.
+- Cada transición inserta un `ReservationEvent` en la misma transacción. La auditoría es
+  append-only por contrato de la aplicación; el MVP no lo refuerza con permisos o triggers en DB.
 
 ## No-solapamiento (regla crítica)
 
@@ -96,6 +102,7 @@ Detalle completo en `DECISIONS.md`.
 - `GET /resources` · `GET /resources/:id/availability?from&to`
 - `POST /reservations` · `GET /reservations/me` · `POST /reservations/:id/cancel`
 - `GET /admin/reservations?resourceId&status&from&to` · `POST /admin/reservations/:id/release`
+- `GET /admin/reservations/events?eventType` (solo ADMIN, últimos 100 eventos)
 - `GET /admin/resources` · `POST /admin/resources` · `PATCH /admin/resources/:id`
 - `GET /admin/dashboard?from&to`
 
@@ -107,6 +114,7 @@ Códigos: 400 reglas/validación · 401 no autenticado · 403 rol/ownership · 4
 npm test              # backend: unit (47 tests) — reglas, TimeRange, transiciones, use cases
 npm run test:e2e      # backend: e2e contra Postgres real (28 tests) — incluye CONCURRENCIA
 npm run lint          # eslint backend + frontend
+npm run typecheck     # TypeScript backend + frontend
 npm run build         # build ambos proyectos
 ```
 

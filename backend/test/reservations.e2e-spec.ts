@@ -337,6 +337,34 @@ describe('Reservations (e2e) — flujo completo contra Postgres real', () => {
     expect(list.status).toBe(200);
     expect(list.body.length).toBeGreaterThan(0);
 
+    const audit = await api()
+      .get('/admin/reservations/events')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(audit.status).toBe(200);
+    expect(audit.body.length).toBeGreaterThan(0);
+    expect(audit.body[0]).toMatchObject({
+      eventType: expect.any(String),
+      actor: {
+        name: expect.any(String),
+        email: expect.any(String),
+      },
+      reservation: {
+        resourceName: expect.any(String),
+        userName: expect.any(String),
+      },
+    });
+
+    const releasedEvents = await api()
+      .get('/admin/reservations/events?eventType=RELEASED')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(releasedEvents.status).toBe(200);
+    expect(releasedEvents.body.length).toBeGreaterThan(0);
+    expect(
+      releasedEvents.body.every(
+        (event: { eventType: string }) => event.eventType === 'RELEASED',
+      ),
+    ).toBe(true);
+
     const from = new Date(Date.now() - 86400e3 * 7).toISOString();
     const to = new Date(Date.now() + 86400e3 * 30).toISOString();
     const dash = await api()
@@ -351,6 +379,11 @@ describe('Reservations (e2e) — flujo completo contra Postgres real', () => {
       .get(`/admin/reservations`)
       .set('Authorization', `Bearer ${userToken}`);
     expect(forbidden.status).toBe(403);
+
+    const forbiddenAudit = await api()
+      .get('/admin/reservations/events')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(forbiddenAudit.status).toBe(403);
   });
 
   it('admin gestiona recursos: crear, actualizar, desactivar', async () => {

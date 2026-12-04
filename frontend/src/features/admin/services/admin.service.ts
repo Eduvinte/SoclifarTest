@@ -1,5 +1,13 @@
 import { http } from '@/shared/infra/http-client';
-import type { DashboardData, Reservation, ReservationStatus, Resource, ResourceType } from '@/shared/types/api';
+import type {
+  DashboardData,
+  Reservation,
+  ReservationAuditEvent,
+  ReservationEventType,
+  ReservationStatus,
+  Resource,
+  ResourceType,
+} from '@/shared/types/api';
 
 export const adminService = {
   listReservations(filters: { resourceId?: string; status?: ReservationStatus; from?: Date; to?: Date }) {
@@ -22,6 +30,11 @@ export const adminService = {
 
   release(id: string) {
     return http<Reservation>(`/admin/reservations/${id}/release`, { method: 'POST' });
+  },
+
+  listAuditEvents(eventType?: ReservationEventType) {
+    const query = eventType ? `?eventType=${eventType}` : '';
+    return http<ReservationAuditEvent[]>(`/admin/reservations/events${query}`);
   },
 
   createResource(input: { name: string; type: ResourceType; site: string; description?: string }) {
