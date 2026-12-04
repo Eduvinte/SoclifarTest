@@ -20,10 +20,11 @@ Sin base de datos. Reglas puras y orquestación con puertos mockeados:
   inexistente → 404, inactivo → 400, solapamiento → 409, cancelar (ownership/404/evento),
   liberar (404/409/evento), register (duplicado → 409), login (credenciales → 401).
 
-### Backend — e2e contra Postgres real (28 tests, `npm run test:e2e`)
+### Backend — e2e contra Postgres real (29 tests, `npm run test:e2e`)
 
 Requiere `docker compose up -d db` y migraciones aplicadas. Cubre:
 
+- **Operación**: `GET /health` es público y confirma conexión real a PostgreSQL.
 - **Auth**: registro, duplicado 409, contraseña corta 400, login + cookie httpOnly, 401 con
   credenciales malas, `/auth/me`, 401 sin token/token inválido, **refresh con rotación** (el
   token viejo queda inservible), refresh sin cookie 401, logout revoca.
@@ -82,6 +83,14 @@ npm test                                                  # unit backend
 npm run test:e2e                                          # e2e backend (Postgres real)
 npm run typecheck && npm run lint && npm run build        # ambos proyectos
 ```
+
+## Automatización en GitHub
+
+`.github/workflows/ci.yml` reproduce la verificación en Ubuntu con Node 22 y un servicio
+PostgreSQL 16 aislado: instala con `npm ci`, genera Prisma, aplica migraciones, carga fixtures,
+ejecuta lint, tipos, unit, e2e y builds. Corre en pushes a `main`/`feature/**` y en pull requests a
+`main`. Railway debe tener **Wait for CI** activado para que este workflow sea una puerta real de
+despliegue y no solo una señal informativa.
 
 ## Decisiones de la estrategia
 
