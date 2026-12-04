@@ -94,11 +94,15 @@ export class AuthController {
 
   private cookieOptions() {
     const days = Number(this.config.get<string>('JWT_REFRESH_TTL_DAYS', '7'));
+    const isProduction = this.config.get<string>('NODE_ENV') === 'production';
+
     return {
       httpOnly: true,
-      sameSite: 'lax' as const,
+      // Vercel y Railway usan sitios distintos: producción necesita opt-in
+      // explícito para que el navegador envíe el refresh token en fetch CORS.
+      sameSite: isProduction ? ('none' as const) : ('lax' as const),
       path: '/auth',
-      secure: this.config.get<string>('NODE_ENV') === 'production',
+      secure: isProduction,
       maxAge: days * 24 * 60 * 60 * 1000,
     };
   }

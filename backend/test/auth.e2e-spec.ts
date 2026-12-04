@@ -31,6 +31,12 @@ describe('Auth (e2e) — JWT real con refresh rotatorio', () => {
 
   const api = () => request(server as never);
 
+  it('expone un health check público con conexión a PostgreSQL', async () => {
+    const res = await api().get('/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'ok' });
+  });
+
   describe('registro y login', () => {
     it('registra un usuario y devuelve datos sin hash', async () => {
       const res = await api().post('/auth/register').send({

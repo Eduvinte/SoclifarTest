@@ -4,21 +4,23 @@ Primera versión de un sistema de reservas de recursos compartidos (salas de reu
 audiovisuales, estacionamientos de visita) para una organización de ~800 personas.
 
 Ejercicio técnico — MVP funcional con foco en integridad de datos, concurrencia, autorización
-y trazabilidad. Ver [`DECISIONS.md`](./DECISIONS.md), [`AI-USAGE.md`](./AI-USAGE.md) y
-[`TESTING.md`](./TESTING.md).
+y trazabilidad. Ver [`DECISIONS.md`](./DECISIONS.md), [`AI-USAGE.md`](./AI-USAGE.md),
+[`TESTING.md`](./TESTING.md), [`DEPLOYMENT.md`](./DEPLOYMENT.md) y la
+[`guía de defensa técnica`](./DEFENSA_TECNICA.md).
 
 ## Stack
 
-| Pieza | Tecnología |
-|---|---|
-| Frontend | Next.js 16 (App Router) + Tailwind CSS v4 + shadcn/ui, puerto **3000** |
-| Backend | NestJS 11 (clean architecture), puerto **4000** |
-| Base de datos | PostgreSQL 16 (docker compose) + Prisma ORM |
-| Auth | JWT real: access token (15 min) + refresh token rotatorio (7 días, cookie httpOnly) |
+| Pieza         | Tecnología                                                                          |
+| ------------- | ----------------------------------------------------------------------------------- |
+| Frontend      | Next.js 16 (App Router) + Tailwind CSS v4 + shadcn/ui, puerto **3000**              |
+| Backend       | NestJS 11 (clean architecture), puerto **4000**                                     |
+| Base de datos | PostgreSQL 16 (docker compose) + Prisma ORM                                         |
+| Auth          | JWT real: access token (15 min) + refresh token rotatorio (7 días, cookie httpOnly) |
 
 ## Requisitos
 
-- Node.js **>= 20** y npm (probado con Node 20.11).
+- Node.js **>= 22** y npm. La aplicación funciona con Node 20, pero el SDK actual de
+  infraestructura de Railway requiere Node 22 o superior.
 - Docker con Docker Desktop corriendo (para PostgreSQL).
 
 ## Levantar el proyecto
@@ -51,10 +53,10 @@ npm run dev:web
 
 ### Usuarios demo (seed)
 
-| Rol | Email | Contraseña |
-|---|---|---|
+| Rol           | Email           | Contraseña  |
+| ------------- | --------------- | ----------- |
 | Administrador | `admin@demo.cl` | `Admin123!` |
-| Usuario | `user@demo.cl` | `User123!` |
+| Usuario       | `user@demo.cl`  | `User123!`  |
 
 También puedes registrarte desde la UI (`/registro`), el rol nuevo es `USER`.
 
@@ -91,7 +93,8 @@ Detalle completo en `DECISIONS.md`.
 
 - `POST /auth/register` · `POST /auth/login` · `POST /auth/refresh` (rotación) · `POST /auth/logout` · `GET /auth/me`.
 - Access token: JWT Bearer de 15 min, en memoria del frontend (nunca en localStorage).
-- Refresh token: opaco, cookie httpOnly (`SameSite=Lax`, `path=/auth`), 7 días, con **rotación**:
+- Refresh token: opaco, cookie httpOnly (`SameSite=Lax` local; `SameSite=None; Secure` desplegado,
+  `path=/auth`), 7 días, con **rotación**:
   cada refresh revoca el anterior; en DB se guarda solo el hash sha256.
 - Contraseñas con bcrypt (cost 12), mínimo 8 caracteres. El guard carga el usuario real desde DB
   y el ownership siempre se valida desde el `sub` del JWT, nunca desde el body.
@@ -112,7 +115,7 @@ Códigos: 400 reglas/validación · 401 no autenticado · 403 rol/ownership · 4
 
 ```bash
 npm test              # backend: unit (47 tests) — reglas, TimeRange, transiciones, use cases
-npm run test:e2e      # backend: e2e contra Postgres real (28 tests) — incluye CONCURRENCIA
+npm run test:e2e      # backend: e2e contra Postgres real (29 tests) — incluye CONCURRENCIA
 npm run lint          # eslint backend + frontend
 npm run typecheck     # TypeScript backend + frontend
 npm run build         # build ambos proyectos
@@ -120,6 +123,17 @@ npm run build         # build ambos proyectos
 
 Los e2e requieren `npm run db:up` + migraciones aplicadas y limpian las reservas de usuarios
 `@demo.cl` antes de correr. Estrategia completa en [`TESTING.md`](./TESTING.md).
+
+## Despliegue y CI/CD
+
+- **Vercel**: frontend Next.js, root directory `frontend`, producción desde `main`.
+- **Railway**: API NestJS + PostgreSQL, migraciones antes de cada despliegue y health check
+  público en `GET /health`.
+- **GitHub Actions**: lint, typecheck, 47 unit, 29 e2e con PostgreSQL 16 y builds de ambas apps.
+- Railway espera el resultado de CI antes del autodeploy; Vercel crea previews por rama.
+
+La configuración, variables, sesión cross-site y pasos iniciales están detallados en
+[`DEPLOYMENT.md`](./DEPLOYMENT.md). No se versionan tokens ni secretos.
 
 ## Estructura
 
@@ -132,5 +146,6 @@ AGENTS.md  Instrucciones y convenciones del proyecto (fuente de verdad de decisi
 ## Notas de seguridad (producción)
 
 - `JWT_SECRET` debe ser un secreto fuerte y no commiteado (está en `.env`, ignorado por git).
-- Falta por diseño: rate-limiting, lockout de intentos, HTTPS, refresh revocado en cascada.
+- Falta por diseño: rate-limiting, lockout de intentos y refresh revocado en cascada. Vercel y
+  Railway terminan TLS en el despliegue propuesto; HSTS y dominios propios quedan como hardening.
   Ver "Deuda técnica" en `DECISIONS.md`.

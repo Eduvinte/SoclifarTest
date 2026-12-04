@@ -17,6 +17,7 @@ Tablas (snake_case vía `@@map` de Prisma):
 - **refresh_tokens**: `id`, `user_id`, `token_hash` (sha256, único), `expires_at`, `revoked_at`.
 
 **Por qué:**
+
 - Una reserva es siempre sobre UN recurso (no "N recursos a la vez"): mantiene la regla de
   solapamiento trivial y el modelo minimal.
 - Auditoría como tabla separada y append-only desde la aplicación (no solo `updatedAt`): permite
@@ -73,26 +74,29 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
 ## 3. Alcance opcional elegido y descartado
 
 **Elegido 1 de 2: Dashboard de utilización.**
+
 - `GET /admin/dashboard?from&to`: reservas confirmadas, horas reservadas, % ocupación vs horario
   hábil por recurso, top recursos y desglose por tipo.
 - Refuerza el problema del enunciado ("nadie sabe qué tan ocupados están los espacios") y
   demuestra una consulta agregada real, con riesgo bajo (solo lectura).
 
 **Elegido 2 de 2: Búsqueda y filtros básicos, con alcance acotado.**
+
 - La UI administrativa permite filtrar reservas por estado; el endpoint también acepta recurso
   y rango de fechas para mantener el contrato preparado para la vista administrativa.
 - No se implementó búsqueda de texto completo ni una experiencia avanzada de filtros. El objetivo
   fue reducir ruido operativo sin convertir el catálogo en un módulo de búsqueda independiente.
 
 **Descartados, con criterio:**
-- *Capacidad y atributos*: agregaría validaciones (aforo vs asistentes) sin demostrar nada
+
+- _Capacidad y atributos_: agregaría validaciones (aforo vs asistentes) sin demostrar nada
   nuevo en integridad de datos.
-- *Recurrentes*: el caso límite (series, excepciones, solapamientos entre series) es desproporcionado
+- _Recurrentes_: el caso límite (series, excepciones, solapamientos entre series) es desproporcionado
   para 4–5 horas.
-- *Aprobación previa / check-in con liberación automática*: suman estados y jobs (no-shows) —
+- _Aprobación previa / check-in con liberación automática_: suman estados y jobs (no-shows) —
   riesgo alto de bugs, beneficio marginal para demostrar el core.
-- *Lista de espera*: requiere políticas de promoción y notificaciones; fuera del flujo mínimo.
-- *Múltiples sedes/husos*: duplicaría la complejidad de zonas horarias; el modelo ya guarda
+- _Lista de espera_: requiere políticas de promoción y notificaciones; fuera del flujo mínimo.
+- _Múltiples sedes/husos_: duplicaría la complejidad de zonas horarias; el modelo ya guarda
   `site` y valida con una zona configurable para crecer luego.
 
 ## 4. Qué se rediseñaría para escalar (200 recursos, 10 sedes, 20.000 reservas/mes)
@@ -119,7 +123,8 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
 ## 5. Deuda técnica asumida conscientemente
 
 - **Sin rate-limiting** en auth (fuerza bruta posible en producción).
-- **Sin HTTPS/HSTS** ni `secure` en la cookie refresh (entorno local; habilitar en prod).
+- **Sin HSTS ni dominio propio**: Vercel/Railway terminan TLS. La cookie refresh ya usa
+  `Secure; SameSite=None` en producción y `SameSite=Lax` solo en desarrollo local.
 - **Sin invalidación de refresh en cascada** (si un token se roba, sobrevive hasta `expires_at`
   aunque el usuario rote; mitigación: rotación + revocación por reutilización no implementada).
 - **Sin paginación** en endpoints de listado (límite 1000 filas).
@@ -139,8 +144,12 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
   fetch-on-mount + reloj del cliente; documentado en `eslint.config.mjs`.
 - **Monorepo**: `forwardRef` entre módulos de Nest (`resources` ↔ `reservations`) por la
   dependencia cruzada de availability; aceptable y explícito.
-- **Dashboard**: calcula ocupación contra el horario hábil del rango, no por recurso individual
-  (los recursos comparten horario en este MVP; si luego difieren, el cálculo debe moverse a DB).
+- **Dashboard**: el porcentaje por recurso se calcula contra su jornada hábil compartida. El
+  porcentaje global actual suma minutos de todos los recursos contra una sola jornada y no está
+  normalizado por cantidad de recursos, por lo que puede superar 100 %. Antes de usarlo como KPI
+  de portafolio, el denominador debe ser jornada hábil × recursos activos y debe cubrirse con una
+  prueba de agregación. Si las jornadas difieren por sede/recurso, el cálculo debe modelarlas de
+  forma explícita y acercarse a la consulta en DB.
 - **Append-only no reforzado por DB**: la aplicación nunca actualiza ni elimina eventos, pero no
   hay trigger ni rol de escritura restringido que bloquee una modificación SQL directa.
 
@@ -183,20 +192,45 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
   limita la respuesta a los 100 eventos más recientes y permite filtrar por tipo; no expone
   escritura ni depende de información reconstruida en el cliente.
 
-## 8. Matriz de cumplimiento del enunciado
+## 8. Decisiones de despliegue y entrega continua
 
-| Requisito | Estado | Evidencia principal |
-|---|---|---|
-| Ver disponibilidad y reservar un rango | Cumplido | `GET /resources/:id/availability`, `POST /reservations` y calendario Día/Semana. |
-| Impedir solapamiento del mismo recurso | Cumplido | Restricción PostgreSQL `EXCLUDE`, mapeo `23P01 → 409` y prueba concurrente. |
-| Ver y cancelar reservas propias | Cumplido | `GET /reservations/me`, `POST /reservations/:id/cancel` y vista Mis reservas. |
-| Trazabilidad de qué ocurrió y cuándo | Cumplido | `reservation_events` con actor, tipo y fecha, escrito en la misma transacción, cubierto por e2e y visible en Auditoría para ADMIN. |
-| Perfiles USER y ADMIN con permisos distintos | Cumplido | Guard JWT + roles; administración de recursos y liberación solo para ADMIN. |
-| Máximo dos opcionales | Cumplido | Dashboard de utilización y filtros administrativos básicos; el resto está descartado en este documento. |
-| Repositorio e instrucciones de arranque | Cumplido | `README.md`, Docker Compose, migraciones, seed y archivos `.env.example`. |
-| Documento de decisiones | Cumplido | Este archivo cubre modelo, concurrencia, descartes, escala y deuda. |
-| Transparencia de uso de IA | Cumplido | `AI-USAGE.md`. |
-| Estrategia de calidad | Cumplido | `TESTING.md`, unit, e2e y validaciones manuales declaradas por separado. |
+- **Vercel para Next.js**: usa la integración nativa con el framework, previews por rama y
+  despliegue desde `main`. El proyecto apunta a `frontend/`; el monorepo conserva un solo lockfile.
+- **Railway para NestJS + PostgreSQL**: mantiene la API como proceso persistente y la base en la
+  misma red privada. `DATABASE_URL` es una referencia al servicio PostgreSQL, no una credencial
+  copiada al repositorio.
+- **Infraestructura como código actual**: `.railway/railway.ts` declara API, base, build, start,
+  migración previa y health check. No se eligió `railway.json`, porque Railway lo considera un
+  formato legado para servicios nuevos.
+- **Migración antes de promover**: `prisma migrate deploy` corre como `preDeploy`. Un error detiene
+  esa versión. El seed queda manual porque las cuentas demo no son una responsabilidad del CD.
+- **CI como puerta de calidad**: cada push relevante y PR ejecuta lint, TypeScript, unit, e2e con
+  PostgreSQL 16 y ambos builds. Railway debe usar `Wait for CI`; un commit rojo no se despliega.
+- **Cookies entre proveedores**: Vercel y Railway son sitios distintos. En producción el refresh
+  usa `SameSite=None; Secure`; CORS acepta solo los orígenes exactos de `CORS_ORIGINS` y mantiene
+  `credentials: true`. No se usa `*` con credenciales.
+- **Secretos fuera de Git**: `JWT_SECRET` vive como Shared Variable de Railway y
+  `RAILWAY_TOKEN` como secret de GitHub. Vercel solo recibe la URL pública de la API.
+- **Rollback con migraciones compatibles**: los proveedores permiten volver a un artefacto
+  anterior, pero una migración destructiva podría impedirlo. En producción se usaría el patrón
+  expand/contract y backups con restauración verificada.
+
+La secuencia reproducible y la matriz de variables están en `DEPLOYMENT.md`.
+
+## 9. Matriz de cumplimiento del enunciado
+
+| Requisito                                    | Estado   | Evidencia principal                                                                                                                |
+| -------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Ver disponibilidad y reservar un rango       | Cumplido | `GET /resources/:id/availability`, `POST /reservations` y calendario Día/Semana.                                                   |
+| Impedir solapamiento del mismo recurso       | Cumplido | Restricción PostgreSQL `EXCLUDE`, mapeo `23P01 → 409` y prueba concurrente.                                                        |
+| Ver y cancelar reservas propias              | Cumplido | `GET /reservations/me`, `POST /reservations/:id/cancel` y vista Mis reservas.                                                      |
+| Trazabilidad de qué ocurrió y cuándo         | Cumplido | `reservation_events` con actor, tipo y fecha, escrito en la misma transacción, cubierto por e2e y visible en Auditoría para ADMIN. |
+| Perfiles USER y ADMIN con permisos distintos | Cumplido | Guard JWT + roles; administración de recursos y liberación solo para ADMIN.                                                        |
+| Máximo dos opcionales                        | Cumplido | Dashboard de utilización y filtros administrativos básicos; el resto está descartado en este documento.                            |
+| Repositorio e instrucciones de arranque      | Cumplido | `README.md`, Docker Compose, migraciones, seed y archivos `.env.example`.                                                          |
+| Documento de decisiones                      | Cumplido | Este archivo cubre modelo, concurrencia, descartes, escala y deuda.                                                                |
+| Transparencia de uso de IA                   | Cumplido | `AI-USAGE.md`.                                                                                                                     |
+| Estrategia de calidad                        | Cumplido | `TESTING.md`, unit, e2e y validaciones manuales declaradas por separado.                                                           |
 
 La pantalla administrativa es deliberadamente de solo lectura: la aplicación puede crear eventos
 como parte de las transiciones de reserva, pero la UI no permite editarlos ni eliminarlos. La

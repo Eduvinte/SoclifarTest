@@ -19,7 +19,8 @@ Entregables obligatorios:
 - Monorepo npm workspaces: `backend/` (NestJS, puerto 4000) y `frontend/` (Next.js, puerto 3000).
 - PostgreSQL 16 (docker compose), Prisma ORM.
 - Auth: JWT real (ver sección 8).
-- Node >= 20.
+- Node >= 22 (requerido por el SDK actual de Railway IaC).
+- Deploy: Vercel (frontend) + Railway (API/PostgreSQL), CI en GitHub Actions.
 
 ## 3. Arquitectura backend — Clean architecture
 
@@ -146,12 +147,13 @@ Reglas:
 - `POST /auth/register` (rol USER), `POST /auth/login`, `POST /auth/refresh` (rotación),
   `POST /auth/logout` (revoca), `GET /auth/me`.
 - Access token: JWT Bearer, 15 min, en memoria del frontend.
-- Refresh token: opaco (random), httpOnly cookie (`SameSite=Lax`, `path=/auth`), 7 días,
+- Refresh token: opaco (random), cookie httpOnly (`SameSite=Lax` en local;
+  `SameSite=None; Secure` en producción, `path=/auth`), 7 días,
   con ROTACIÓN: cada refresh revoca el anterior y emite un par nuevo.
   En DB se guarda SOLO el hash sha256 (`RefreshToken`).
 - bcrypt (bcryptjs) cost 12; contraseña mínima 8 caracteres.
 - `JWT_SECRET` en `.env` (nunca commiteado). `.env.example` documenta las variables.
-- CORS: `credentials: true`, origin `http://localhost:3000`.
+- CORS: `credentials: true`, lista exacta `CORS_ORIGINS` separada por comas; nunca wildcard.
 - Ownership SIEMPRE desde el `sub` del JWT (nunca del body); el guard carga el usuario real de DB.
 - Frontend: http-client ante 401 intenta refresh silencioso y reintenta UNA vez; si falla,
   `UnauthorizedError` → AuthProvider cierra sesión → `/login`.
