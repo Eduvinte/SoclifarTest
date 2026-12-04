@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import "./globals.css";
+import { AuthProvider } from "@/features/auth/hooks/use-auth";
+import { AppHeader } from "@/features/auth/components/app-header";
+import { Toaster } from "@/shared/ui/sonner";
+
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "Soclifar · Reservas",
+  description: "Sistema de reservas de recursos compartidos",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="es" className={`${inter.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <AuthProvider>
+          <AppHeader />
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+            {children}
+          </main>
+        </AuthProvider>
+        <Toaster position="top-right" />
+      </body>
+    </html>
+  );
+}

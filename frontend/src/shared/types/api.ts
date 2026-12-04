@@ -1,0 +1,71 @@
+export type Role = 'USER' | 'ADMIN';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+}
+
+export type ResourceType = 'MEETING_ROOM' | 'AV_EQUIPMENT' | 'VISITOR_PARKING';
+
+export interface Resource {
+  id: string;
+  name: string;
+  type: ResourceType;
+  site: string;
+  description?: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ReservationStatus = 'CONFIRMED' | 'CANCELLED' | 'RELEASED';
+
+export interface Reservation {
+  id: string;
+  resourceId: string;
+  userId: string;
+  startAt: string;
+  endAt: string;
+  status: ReservationStatus;
+  createdAt: string;
+  resourceName?: string;
+  resourceType?: ResourceType;
+  resourceSite?: string;
+  userName?: string;
+}
+
+export interface BusyInterval {
+  startAt: string;
+  endAt: string;
+}
+
+export interface Availability {
+  resource: { id: string; name: string; type: ResourceType; site: string };
+  from: string;
+  to: string;
+  busyIntervals: BusyInterval[];
+}
+
+export interface DashboardTotals {
+  reservations: number;
+  reservedMinutes: number;
+  businessMinutes: number;
+  utilizationPercent: number;
+}
+
+export interface DashboardData {
+  from: string;
+  to: string;
+  totals: DashboardTotals;
+  byType: { type: ResourceType; reservations: number; reservedMinutes: number }[];
+  topResources: {
+    id: string;
+    name: string;
+    type: ResourceType;
+    reservations: number;
+    reservedMinutes: number;
+    utilizationPercent: number;
+  }[];
+}
