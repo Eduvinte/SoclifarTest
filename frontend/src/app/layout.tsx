@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import type { ReactNode } from "react";
 import "./globals.css";
 import { AuthProvider } from "@/features/auth/hooks/use-auth";
 import { AppHeader } from "@/features/auth/components/app-header";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   description: "Sistema de reservas de recursos compartidos",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="es" className={`${inter.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">

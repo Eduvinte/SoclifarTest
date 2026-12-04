@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { CustomOrigin } from '@nestjs/common/interfaces/external/cors-options.interface';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { DomainErrorFilter } from './shared/infrastructure/http/domain-error.filter';
@@ -19,7 +20,21 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new DomainErrorFilter());
 
-  const corsOrigin = config.get<string>('CORS_ORIGIN', 'http://localhost:3000');
+  const configuredOrigins = config.get<string>(
+    'CORS_ORIGINS',
+    config.get<string>('CORS_ORIGIN', 'http://localhost:3000'),
+  );
+  const allowedOrigins = configuredOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  const corsOrigin: CustomOrigin = (requestOrigin, callback) => {
+    // Requests without Origin include health checks and server-to-server calls.
+    const isAllowed = !requestOrigin || allowedOrigins.includes(requestOrigin);
+    callback(null, isAllowed);
+  };
+
   app.enableCors({
     origin: corsOrigin,
     credentials: true,
