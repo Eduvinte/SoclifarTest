@@ -5,7 +5,7 @@ audiovisuales, estacionamientos de visita) para una organización de ~800 person
 
 Ejercicio técnico — MVP funcional con foco en integridad de datos, concurrencia, autorización
 y trazabilidad. Ver [`DECISIONS.md`](./DECISIONS.md), [`AI-USAGE.md`](./AI-USAGE.md),
-[`TESTING.md`](./TESTING.md), [`DEPLOYMENT.md`](./DEPLOYMENT.md).
+[`TESTING.md`](./TESTING.md) y [`DEPLOYMENT.md`](./DEPLOYMENT.md).
 
 ## Stack
 
