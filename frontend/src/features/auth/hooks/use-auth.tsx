@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { tokenStore } from '@/shared/infra/token-store';
 import type { User } from '@/shared/types/api';
 import { authService } from '../services/auth.service';
@@ -18,6 +19,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
 
@@ -65,8 +67,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await authService.logout();
     } finally {
       clearSession();
+      router.replace('/login');
     }
-  }, [clearSession]);
+  }, [clearSession, router]);
 
   const value = useMemo(
     () => ({ user, status, setSession, clearSession, logout }),
