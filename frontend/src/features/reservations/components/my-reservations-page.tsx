@@ -22,21 +22,36 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Spinner } from '@/shared/ui/spinner';
+import Link from 'next/link';
+import { buttonVariants } from '@/shared/ui/button';
+import { cn } from '@/shared/lib/utils';
+import { CalendarDaysIcon, PackageIcon, PlusIcon } from 'lucide-react';
 
-function ReservationCard({ reservation, onCancel }: { reservation: Reservation; onCancel: () => void }) {
+interface ReservationCardProps {
+  reservation: Reservation;
+  canCancel: boolean;
+  onCancel?: () => void;
+}
+
+function ReservationCard({ reservation, canCancel, onCancel }: ReservationCardProps) {
   return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <div className="flex flex-col gap-1">
-          <span className="font-medium">{reservation.resourceName ?? 'Recurso'}</span>
-          <span className="text-sm text-text-muted">
-            {reservation.resourceType ? RESOURCE_TYPE_LABELS[reservation.resourceType] : ''} ·{' '}
-            {formatSlot(reservation.startAt, reservation.endAt)}
+    <Card className="transition-shadow hover:shadow-md">
+      <CardContent className="flex flex-wrap items-center justify-between gap-4 py-1">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+            <PackageIcon className="size-5" aria-hidden="true" />
           </span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="truncate font-semibold">{reservation.resourceName ?? 'Recurso'}</span>
+            <span className="text-sm text-text-muted">
+              {reservation.resourceType ? RESOURCE_TYPE_LABELS[reservation.resourceType] : ''} ·{' '}
+              {formatSlot(reservation.startAt, reservation.endAt)}
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <ReservationStatusBadge status={reservation.status} />
-          {reservation.status === 'CONFIRMED' ? (
+          {reservation.status === 'CONFIRMED' && canCancel && onCancel ? (
             <Button variant="destructive" size="sm" onClick={onCancel}>
               Cancelar
             </Button>
@@ -66,15 +81,25 @@ export function MyReservationsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Mis reservas</h1>
-        <p className="text-sm text-text-muted">Próximas reservas y el historial de tu cuenta.</p>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold text-primary">Tu agenda</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Mis reservas</h1>
+          <p className="text-sm text-text-muted">Revisa tus próximas reservas y el historial de tu cuenta.</p>
+        </div>
+        <Link href="/" className={cn(buttonVariants(), 'self-start sm:self-auto')}>
+          <PlusIcon />
+          Nueva reserva
+        </Link>
       </div>
 
       {error ? <Alert variant="destructive">{error}</Alert> : null}
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-text-muted">Próximas</h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <CalendarDaysIcon className="size-5 text-primary" aria-hidden="true" />
+          Próximas reservas
+        </h2>
         {loading ? (
           <Skeleton className="h-20 w-full" />
         ) : upcoming.length === 0 ? (
@@ -87,21 +112,22 @@ export function MyReservationsPage() {
             <ReservationCard
               key={reservation.id}
               reservation={reservation}
+              canCancel
               onCancel={() => setToCancel(reservation)}
             />
           ))
         )}
       </section>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-text-muted">Historial</h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-base font-semibold">Historial</h2>
         {loading ? (
           <Skeleton className="h-20 w-full" />
         ) : history.length === 0 ? (
           <EmptyState title="Sin historial" description="Tus reservas pasadas o canceladas aparecerán aquí." />
         ) : (
           history.map((reservation) => (
-            <ReservationCard key={reservation.id} reservation={reservation} onCancel={() => undefined} />
+            <ReservationCard key={reservation.id} reservation={reservation} canCancel={false} />
           ))
         )}
       </section>

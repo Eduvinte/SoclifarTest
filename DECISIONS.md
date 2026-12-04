@@ -19,16 +19,22 @@ Tablas (snake_case vía `@@map` de Prisma):
 **Por qué:**
 - Una reserva es siempre sobre UN recurso (no "N recursos a la vez"): mantiene la regla de
   solapamiento trivial y el modelo minimal.
-- Auditoría como tabla separada append-only (no solo `updatedAt`): permite reconstruir qué pasó,
-  quién lo hizo y cuándo, incluso si la reserva cambia de estado varias veces.
+- Auditoría como tabla separada y append-only desde la aplicación (no solo `updatedAt`): permite
+  reconstruir qué pasó, quién lo hizo y cuándo, incluso si la reserva cambia de estado varias
+  veces. La transacción garantiza que estado y evento cambian juntos. El MVP no agrega permisos
+  de DB ni triggers que impidan a un operador ejecutar `UPDATE`/`DELETE` directamente sobre los
+  eventos; esa protección queda como endurecimiento de producción.
 - `RefreshToken` guarda solo el hash: si la DB se filtra, no se roban sesiones utilizables.
 - Índices en `(resource_id, start_at, end_at)`, `(user_id, start_at)` y `status` cubren las
   consultas del MVP (disponibilidad, mis reservas, filtros admin).
 
-Supuestos registrados: granularidad **15 minutos**, anticipación mínima **15 min**, duración
-máxima **4 horas**, horario hábil **lunes a viernes 08:00–19:00 en America/Santiago**, una sede
-única (`site` existe pero multi-sede quedó fuera del alcance). Los valores no estaban en el
-enunciado; se eligieron conservadores y consistentes con un día laboral típico.
+Supuestos registrados: granularidad y duración mínima de **15 minutos**, anticipación mínima
+**15 min**, duración máxima **4 horas**, horario hábil **lunes a viernes 08:00–19:00 en
+America/Santiago**, una sede
+operativa. El campo `site` es solo una etiqueta informativa: no representa una entidad sede ni
+define zona horaria u horario hábil propios. Por eso multi-sede quedó fuera del alcance. Los
+valores no estaban en el enunciado; se eligieron conservadores y consistentes con un día laboral
+típico.
 
 ## 2. Cómo se resolvió el no-solapamiento
 
@@ -66,15 +72,19 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
 
 ## 3. Alcance opcional elegido y descartado
 
-**Elegido (1 de 2 permitidos): Dashboard de utilización.**
+**Elegido 1 de 2: Dashboard de utilización.**
 - `GET /admin/dashboard?from&to`: reservas confirmadas, horas reservadas, % ocupación vs horario
   hábil por recurso, top recursos y desglose por tipo.
 - Refuerza el problema del enunciado ("nadie sabe qué tan ocupados están los espacios") y
   demuestra una consulta agregada real, con riesgo bajo (solo lectura).
 
+**Elegido 2 de 2: Búsqueda y filtros básicos, con alcance acotado.**
+- La UI administrativa permite filtrar reservas por estado; el endpoint también acepta recurso
+  y rango de fechas para mantener el contrato preparado para la vista administrativa.
+- No se implementó búsqueda de texto completo ni una experiencia avanzada de filtros. El objetivo
+  fue reducir ruido operativo sin convertir el catálogo en un módulo de búsqueda independiente.
+
 **Descartados, con criterio:**
-- *Búsqueda y filtros*: el catálogo del MVP es pequeño (filtro por tipo/sede en cliente es
-  suficiente); es cosmético frente al flujo central.
 - *Capacidad y atributos*: agregaría validaciones (aforo vs asistentes) sin demostrar nada
   nuevo en integridad de datos.
 - *Recurrentes*: el caso límite (series, excepciones, solapamientos entre series) es desproporcionado
@@ -94,8 +104,10 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
 3. **Índices**: los actuales ya cubren las consultas; con 20k reservas/mes revisar
    `(resource_id, status, start_at)` para disponibilidad y `(user_id, status, start_at)` para
    "mis reservas". El GiST del EXCLUDE escala bien con datos indexados por recurso.
-4. **Concurrencia alta**: el EXCLUDE sigue siendo la autoridad; si el ratio de 409 crece, colas de
-   reintento por recurso (pero medir antes de añadir infraestructura).
+4. **Concurrencia alta**: el EXCLUDE sigue siendo la autoridad. Si aumenta el ratio de 409, primero
+   se mediría la contención y se mejoraría el refresco de disponibilidad para que el usuario elija
+   otro horario. Solo se evaluaría serialización adicional con una necesidad de producto medida;
+   reintentar una reserva realmente conflictiva no la vuelve válida.
 5. **Observabilidad**: métricas de latencia, errores y conflictos (409) para detectar disputas
    de horario y capacidad antes de rediseñar.
 6. **Backups/restauración y migraciones versionadas** (ya versionadas con Prisma).
@@ -129,6 +141,8 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
   dependencia cruzada de availability; aceptable y explícito.
 - **Dashboard**: calcula ocupación contra el horario hábil del rango, no por recurso individual
   (los recursos comparten horario en este MVP; si luego difieren, el cálculo debe moverse a DB).
+- **Append-only no reforzado por DB**: la aplicación nunca actualiza ni elimina eventos, pero no
+  hay trigger ni rol de escritura restringido que bloquee una modificación SQL directa.
 
 ## 6. Supuestos menores
 
@@ -137,3 +151,54 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
 - `GET /resources/:id/availability` devuelve los intervalos ocupados (confirmadas) del rango;
   el cliente calcula los slots libres.
 - Usuarios registrados desde la UI obtienen rol USER; no hay endpoint para crear admins.
+
+## 7. Decisiones de interfaz y experiencia
+
+- **La disponibilidad requiere sesión.** La ruta `/` puede comunicar el producto y ofrecer
+  acceso, pero el catálogo, el calendario y las acciones de reserva solo se renderizan después
+  de confirmar una sesión. Esto evita exponer una interfaz que no puede completar su acción
+  principal y mantiene alineados frontend y autorización de la API.
+- **Calendario semanal como vista inicial.** La semana laboral de lunes a viernes permite
+  comparar disponibilidad más rápido; la vista diaria sigue disponible para una selección
+  puntual y para pantallas estrechas. No se agregó vista mensual porque no aporta a la reserva
+  por hora del MVP.
+- **Slots de 15 minutos con scroll interno.** La grilla conserva la granularidad del dominio,
+  pero usa más altura por franja para que las horas sean legibles. El encabezado de días y la
+  columna horaria permanecen visibles mientras se recorre 08:00–19:00; el scroll no alarga toda
+  la página. La duración mínima reservable también es de 15 minutos para mantener consistente
+  el calendario con el formulario de confirmación.
+- **Un único flujo de creación.** Seleccionar un slot abre el diálogo existente de reserva. No
+  se duplicó un segundo formulario en el panel lateral, evitando dos implementaciones de la
+  misma validación y del manejo de conflictos 409.
+- **Solo datos reales del recurso.** El panel muestra nombre, tipo, sede y descripción devueltos
+  por la API. No se inventaron fotografía, aforo o equipamiento para copiar una referencia visual,
+  porque capacidad y atributos fueron descartados explícitamente del alcance opcional.
+- **Controles flotantes por encima de la grilla.** El selector de fecha tiene una capa superior
+  al encabezado sticky del calendario; la jerarquía visual debe seguir la jerarquía de interacción.
+- **Responsive sin otra navegación paralela.** En escritorio se mantiene sidebar; en anchos
+  pequeños se conserva el acceso a las áreas mediante navegación compacta y scroll interno del
+  calendario, sin agregar rutas o funciones distintas por dispositivo.
+- **Auditoría visible solo para administradores.** La pestaña Auditoría consulta los eventos reales
+  de `reservation_events` y muestra acción, responsable, propietario, recurso y fecha. El endpoint
+  limita la respuesta a los 100 eventos más recientes y permite filtrar por tipo; no expone
+  escritura ni depende de información reconstruida en el cliente.
+
+## 8. Matriz de cumplimiento del enunciado
+
+| Requisito | Estado | Evidencia principal |
+|---|---|---|
+| Ver disponibilidad y reservar un rango | Cumplido | `GET /resources/:id/availability`, `POST /reservations` y calendario Día/Semana. |
+| Impedir solapamiento del mismo recurso | Cumplido | Restricción PostgreSQL `EXCLUDE`, mapeo `23P01 → 409` y prueba concurrente. |
+| Ver y cancelar reservas propias | Cumplido | `GET /reservations/me`, `POST /reservations/:id/cancel` y vista Mis reservas. |
+| Trazabilidad de qué ocurrió y cuándo | Cumplido | `reservation_events` con actor, tipo y fecha, escrito en la misma transacción, cubierto por e2e y visible en Auditoría para ADMIN. |
+| Perfiles USER y ADMIN con permisos distintos | Cumplido | Guard JWT + roles; administración de recursos y liberación solo para ADMIN. |
+| Máximo dos opcionales | Cumplido | Dashboard de utilización y filtros administrativos básicos; el resto está descartado en este documento. |
+| Repositorio e instrucciones de arranque | Cumplido | `README.md`, Docker Compose, migraciones, seed y archivos `.env.example`. |
+| Documento de decisiones | Cumplido | Este archivo cubre modelo, concurrencia, descartes, escala y deuda. |
+| Transparencia de uso de IA | Cumplido | `AI-USAGE.md`. |
+| Estrategia de calidad | Cumplido | `TESTING.md`, unit, e2e y validaciones manuales declaradas por separado. |
+
+La pantalla administrativa es deliberadamente de solo lectura: la aplicación puede crear eventos
+como parte de las transiciones de reserva, pero la UI no permite editarlos ni eliminarlos. La
+protección contra modificaciones SQL directas sigue siendo una mejora de endurecimiento para
+producción, como se declara en la deuda técnica.

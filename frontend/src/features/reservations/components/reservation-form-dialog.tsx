@@ -34,7 +34,7 @@ interface ReservationFormDialogProps {
   onCreated: () => void;
 }
 
-const DURATION_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 210, 240];
+const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120, 150, 180, 210, 240];
 
 export function ReservationFormDialog({
   open,
@@ -46,7 +46,7 @@ export function ReservationFormDialog({
 }: ReservationFormDialogProps) {
   const { create, pending, error } = useCreateReservation();
   const [duration, setDuration] = useState(() =>
-    Math.max(30, Math.round((defaultEndAt.getTime() - defaultStartAt.getTime()) / 60_000)),
+    Math.max(15, Math.round((defaultEndAt.getTime() - defaultStartAt.getTime()) / 60_000)),
   );
 
   const startAt = defaultStartAt;
@@ -89,7 +89,9 @@ export function ReservationFormDialog({
             <Label htmlFor="duration">Duración</Label>
             <Select value={String(duration)} onValueChange={(value) => setDuration(Number(value))}>
               <SelectTrigger id="duration">
-                <SelectValue />
+                <SelectValue>
+                  {duration < 60 ? `${duration} min` : `${duration / 60} ${duration === 60 ? 'hora' : 'horas'}`}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {options.map((option) => (

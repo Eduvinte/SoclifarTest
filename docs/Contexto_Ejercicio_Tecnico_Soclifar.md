@@ -1,6 +1,6 @@
 # Contexto del proyecto — Ejercicio técnico Soclifar
 
-> Documento de contexto para entregar a Codex.  
+> Documento de contexto de trabajo para Codex, derivado y ampliado desde el PDF original.
 > Fecha de preparación: 3 de diciembre de 2026.  
 > Deadline comunicado: viernes 4 de diciembre de 2026, 18:00 (Chile).
 

@@ -41,7 +41,15 @@ export function AdminReservationsTable() {
       <div className="flex items-center gap-2">
         <Select value={status} onValueChange={(value) => setStatus(value as StatusFilter)}>
           <SelectTrigger className="w-48">
-            <SelectValue />
+            <SelectValue>
+              {status === 'ALL'
+                ? 'Todas'
+                : status === 'CONFIRMED'
+                  ? 'Confirmadas'
+                  : status === 'CANCELLED'
+                    ? 'Canceladas'
+                    : 'Liberadas'}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">Todas</SelectItem>
@@ -59,7 +67,7 @@ export function AdminReservationsTable() {
       ) : reservations.length === 0 ? (
         <EmptyState title="Sin reservas" description="No hay reservas que coincidan con el filtro." />
       ) : (
-        <div className="overflow-x-auto rounded-md border border-border bg-surface">
+        <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
           <Table>
             <TableHeader>
               <TableRow>

@@ -21,7 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <AuthProvider>
           <AppHeader />
-          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+          <main className="app-main mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 transition-[margin,width] md:px-8 md:py-8">
             {children}
           </main>
         </AuthProvider>

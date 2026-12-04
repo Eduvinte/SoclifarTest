@@ -21,6 +21,15 @@ const dayFormatter = new Intl.DateTimeFormat('es-CL', {
   year: 'numeric',
 });
 
+const dateTimeFormatter = new Intl.DateTimeFormat('es-CL', {
+  timeZone: TZ,
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 /** "lun 08 dic" */
 export function formatDateShort(value: string | Date): string {
   return dateFormatter.format(toDate(value));
@@ -39,6 +48,11 @@ export function formatTimeRange(startAt: string | Date, endAt: string | Date): s
 /** "lunes 08 de diciembre de 2026" */
 export function formatDateLong(value: string | Date): string {
   return dayFormatter.format(toDate(value));
+}
+
+/** "04 dic 2026, 13:45" */
+export function formatDateTime(value: string | Date): string {
+  return dateTimeFormatter.format(toDate(value));
 }
 
 /** "lun 08 dic, 09:00 – 10:00" */
@@ -82,14 +96,7 @@ const BUSINESS_END_HOUR = 19;
  * (un Date cuyos campos representan la hora local de la sede).
  */
 function zoneOffsetMinutes(wallTime: Date): number {
-  const utcGuess = Date.UTC(
-    wallTime.getFullYear(),
-    wallTime.getMonth(),
-    wallTime.getDate(),
-    wallTime.getHours(),
-    wallTime.getMinutes(),
-    wallTime.getSeconds(),
-  );
+  const utcGuess = wallTime.getTime();
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: RESERVATION_TZ,
     hour12: false,
@@ -123,22 +130,22 @@ export function zonedToUtc(wallTime: Date): Date {
  * Rango UTC del horario hábil (08:00–19:00 local) de un día local dado.
  */
 export function zonedBusinessDayRange(localDay: Date): { from: Date; to: Date } {
-  const startWall = new Date(
+  const startWall = new Date(Date.UTC(
     localDay.getFullYear(),
     localDay.getMonth(),
     localDay.getDate(),
     BUSINESS_START_HOUR,
     0,
     0,
-  );
-  const endWall = new Date(
+  ));
+  const endWall = new Date(Date.UTC(
     localDay.getFullYear(),
     localDay.getMonth(),
     localDay.getDate(),
     BUSINESS_END_HOUR,
     0,
     0,
-  );
+  ));
   return { from: zonedToUtc(startWall), to: zonedToUtc(endWall) };
 }
 

@@ -49,35 +49,35 @@
   --radius-md: var(--radius-md-value);
   --radius-lg: var(--radius-lg-value);
 
-  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.05);
-  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.08);
+  --shadow-sm: 0 1px 3px rgb(15 23 42 / 0.05), 0 8px 24px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 16px 40px rgb(15 23 42 / 0.1);
 }
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --text: #0f172a;
-  --text-muted: #64748b;
+  --background: #f4f7fb;
+  --foreground: #101828;
+  --text: #101828;
+  --text-muted: #667085;
 
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #101828;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #101828;
 
-  --primary: #1d4ed8;
-  --primary-dark: #1e3a8a;
-  --primary-soft: #dbeafe;
+  --primary: #1557f0;
+  --primary-dark: #123fa9;
+  --primary-soft: #eaf1ff;
   --primary-foreground: #ffffff;
 
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #dbeafe;
-  --accent-foreground: #1e3a8a;
+  --secondary: #f2f4f7;
+  --secondary-foreground: #101828;
+  --muted: #f2f4f7;
+  --muted-foreground: #667085;
+  --accent: #eaf1ff;
+  --accent-foreground: #123fa9;
 
   --surface: #ffffff;
-  --surface-alt: #f1f5f9;
+  --surface-alt: #f8fafc;
 
   --success: #15803d;
   --warning: #d97706;
@@ -87,15 +87,15 @@
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
 
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #1d4ed8;
+  --border: #e4e7ec;
+  --input: #d0d5dd;
+  --ring: #1557f0;
 
   /* radios: 8px default, 12px cards/modales */
-  --radius-sm-value: 6px;
-  --radius-md-value: 8px;
-  --radius-lg-value: 12px;
-  --radius: 8px;
+  --radius-sm-value: 8px;
+  --radius-md-value: 10px;
+  --radius-lg-value: 14px;
+  --radius: 10px;
 }
 
 @layer base {
@@ -104,8 +104,16 @@
   }
   body {
     @apply bg-background text-foreground;
+    min-width: 320px;
   }
   html {
     @apply font-sans;
+  }
+}
+
+@media (min-width: 768px) {
+  body:has([data-app-sidebar]) .app-main {
+    margin-left: 16rem;
+    width: calc(100% - 16rem);
   }
 }

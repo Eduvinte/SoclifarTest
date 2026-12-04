@@ -41,10 +41,10 @@ export function useMyReservations() {
   }, [fetchData]);
 
   const upcoming = reservations
-    .filter((r) => r.status === 'CONFIRMED' && new Date(r.endAt).getTime() > now)
+    .filter((r) => r.status === 'CONFIRMED' && new Date(r.startAt).getTime() > now)
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
   const history = reservations
-    .filter((r) => !(r.status === 'CONFIRMED' && new Date(r.endAt).getTime() > now))
+    .filter((r) => !(r.status === 'CONFIRMED' && new Date(r.startAt).getTime() > now))
     .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
 
   return { reservations, upcoming, history, loading, error, reload };
