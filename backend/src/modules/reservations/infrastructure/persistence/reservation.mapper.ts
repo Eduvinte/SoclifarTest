@@ -38,6 +38,12 @@ export function toPrismaEventType(
   return eventType;
 }
 
+export function toDomainEventType(
+  eventType: PrismaEventType,
+): ReservationEventType {
+  return eventType as unknown as ReservationEventType;
+}
+
 export function mapReservation(row: ReservationRow): Reservation {
   return new Reservation(
     row.id,

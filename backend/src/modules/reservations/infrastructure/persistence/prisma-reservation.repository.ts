@@ -10,11 +10,14 @@ import {
   BusyInterval,
   CreateReservationData,
   ReservationFilter,
+  ReservationEventFilter,
   ReservationRepositoryPort,
 } from '../../domain/reservation-repository.interface';
 import { mapPrismaError } from './prisma-error.mapper';
 import {
   mapReservation,
+  toDomainEventType,
+  toDomainStatus,
   toPrismaEventType,
   toPrismaStatus,
 } from './reservation.mapper';
@@ -25,6 +28,7 @@ const INCLUDE_RESOURCE_USER = {
 } as const;
 
 const DEFAULT_LIMIT = 1000;
+const DEFAULT_AUDIT_LIMIT = 100;
 
 @Injectable()
 export class PrismaReservationRepository implements ReservationRepositoryPort {
@@ -94,6 +98,55 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
       take: DEFAULT_LIMIT,
     });
     return rows.map(mapReservation);
+  }
+
+  async findEvents(filter: ReservationEventFilter) {
+    const rows = await this.prisma.reservationEvent.findMany({
+      where: {
+        ...(filter.eventType
+          ? { eventType: toPrismaEventType(filter.eventType) }
+          : {}),
+      },
+      select: {
+        id: true,
+        reservationId: true,
+        eventType: true,
+        details: true,
+        createdAt: true,
+        actor: { select: { id: true, name: true, email: true } },
+        reservation: {
+          select: {
+            id: true,
+            startAt: true,
+            endAt: true,
+            status: true,
+            resource: { select: { name: true, site: true } },
+            user: { select: { name: true, email: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: DEFAULT_AUDIT_LIMIT,
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      reservationId: row.reservationId,
+      eventType: toDomainEventType(row.eventType),
+      details: row.details,
+      createdAt: row.createdAt,
+      actor: row.actor,
+      reservation: {
+        id: row.reservation.id,
+        startAt: row.reservation.startAt,
+        endAt: row.reservation.endAt,
+        status: toDomainStatus(row.reservation.status),
+        resourceName: row.reservation.resource.name,
+        resourceSite: row.reservation.resource.site,
+        userName: row.reservation.user.name,
+        userEmail: row.reservation.user.email,
+      },
+    }));
   }
 
   async findConfirmedInRange(from: Date, to: Date) {

@@ -5,6 +5,7 @@ import { CreateReservationUseCase } from './application/use-cases/create-reserva
 import { GetAdminReservationsUseCase } from './application/use-cases/get-admin-reservations.use-case';
 import { GetAvailabilityUseCase } from './application/use-cases/get-availability.use-case';
 import { GetMyReservationsUseCase } from './application/use-cases/get-my-reservations.use-case';
+import { GetReservationAuditUseCase } from './application/use-cases/get-reservation-audit.use-case';
 import { ReleaseReservationUseCase } from './application/use-cases/release-reservation.use-case';
 import { RESERVATION_REPOSITORY } from './domain/reservation-repository.interface';
 import { PrismaReservationRepository } from './infrastructure/persistence/prisma-reservation.repository';
@@ -20,6 +21,7 @@ import { ReservationsController } from './presentation/reservations.controller';
     ReleaseReservationUseCase,
     GetMyReservationsUseCase,
     GetAdminReservationsUseCase,
+    GetReservationAuditUseCase,
     GetAvailabilityUseCase,
     { provide: RESERVATION_REPOSITORY, useClass: PrismaReservationRepository },
   ],

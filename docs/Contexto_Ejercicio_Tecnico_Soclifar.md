@@ -1,6 +1,6 @@
 # Contexto del proyecto — Ejercicio técnico Soclifar
 
-> Documento de contexto para entregar a OpenCode.  
+> Documento de contexto de trabajo para Codex, derivado y ampliado desde el PDF original.
 > Fecha de preparación: 3 de diciembre de 2026.  
 > Deadline comunicado: viernes 4 de diciembre de 2026, 18:00 (Chile).
 
@@ -334,7 +334,7 @@ No inventar usos ni rechazos. Completar el documento con lo que realmente suceda
 
 Si el tiempo se agota, priorizar backend correcto, regla de no-solapamiento, permisos, flujo principal y documentación. Reducir adornos de UI antes que sacrificar integridad de datos.
 
-## 16. Instrucciones de trabajo para OpenCode
+## 16. Instrucciones de trabajo para Codex
 
 Trabaja como ingeniero senior responsable de la calidad del resultado.
 

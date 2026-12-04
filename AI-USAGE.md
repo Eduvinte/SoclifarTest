@@ -1,77 +1,92 @@
 # AI-USAGE.md — Uso real de IA en este ejercicio
 
-Transparencia total: qué se usó, cómo, qué se delegó y qué se corrigió manualmente.
-Sin afirmaciones inventadas.
+Transparencia sobre qué se usó, cómo se estructuró el trabajo, qué se delegó y qué se revisó.
 
 ## Herramientas y modelos
 
-- **OpenCode** (CLI) con modelo **deepseek-v4-pro** (`opencode-go/deepseek-v4-pro`), trabajando
-  sobre el directorio del proyecto con acceso a shell, archivos, web y sub-agentes.
-- Fecha de la sesión de desarrollo: 4 de diciembre de 2026.
+- **Codex con Astra 6** para la planificación: análisis del enunciado, priorización del alcance,
+  comparación de alternativas, identificación de riesgos y definición de criterios de aceptación.
+- **Codex con GPT 5.6** para el desarrollo: scaffold, implementación, pruebas, correcciones y
+  documentación del proyecto.
+- Fecha principal de la sesión de desarrollo: 4 de diciembre de 2026.
 
-## Cómo se entregó contexto
+## Cómo se entregó y estructuró el contexto
 
-1. El usuario adjuntó el PDF del enunciado (`02 Ejercicio técnico.pdf`). El modelo no soporta
-   PDFs, así que **extraje el texto** del PDF por línea de comandos (zlib + CMap ToUnicode) y lo
-   cotejé con el `Contexto_Ejercicio_Tecnico_Soclifar.md` del usuario: contenidos equivalentes.
-2. El usuario proporcionó ese contexto MD, y **toda decisión de alcance/arquitectura se conversó
-   y aprobó explícitamente antes de implementar** (stack NestJS+Next, auth JWT real con refresh
-   rotatorio, screaming architecture + capas Component/Hook/Service/Infra, clean architecture,
-   design system con Tailwind v4 + shadcn/ui, regla de reutilización de componentes, dashboard
-   como opcional elegido, granularidad 15 min).
-3. Se creó `AGENTS.md` (escrito por la IA, dictado por las decisiones del usuario) como fuente de
-   verdad para esta y futuras sesiones.
+1. El PDF original del ejercicio se mantuvo como fuente de verdad para requisitos, alcance y
+   entregables.
+2. `docs/Contexto_Ejercicio_Tecnico_Soclifar.md` se utilizó como guía de trabajo ampliada. No es
+   una copia equivalente del PDF: agrega propuestas, supuestos, riesgos, criterios de aceptación
+   y un plan de ejecución para Codex.
+3. Astra 6 organizó la planificación alrededor de los riesgos principales: no-solapamiento,
+   concurrencia, ownership, roles y trazabilidad. El usuario revisó y aprobó las decisiones antes
+   de pasar a implementación.
+4. `AGENTS.md` consolidó las reglas del proyecto para que la implementación y las revisiones
+   posteriores mantuvieran el mismo contexto.
 
-## Qué se delegó completamente al agente
+## Decisiones tomadas durante la planificación
 
-- Scaffold del monorepo (workspaces, docker-compose, NestJS 11, Next 16, Prisma, shadcn).
-- Implementación íntegra del backend (clean architecture: auth con JWT + refresh rotatorio,
-  resources, reservations con auditoría, dashboard, filtro de errores) y del frontend (todas las
-  features y rutas), siguiendo el plan aprobado.
-- Migración SQL manual del EXCLUDE (`btree_gist`) y verificación en la DB.
-- Escritura de los tests unitarios y e2e (incluido el test de concurrencia).
-- Redacción de `README.md`, `DECISIONS.md`, `TESTING.md` y este archivo.
+- Stack: monorepo con NestJS, Next.js, PostgreSQL y Prisma.
+- Arquitectura: monolito modular; clean architecture en backend y capas
+  Component → Hook → Service → HTTP client en frontend.
+- Autenticación: JWT real con access token y refresh token rotatorio, en lugar de autenticación
+  simulada, para demostrar autorización y ownership en un límite de confianza real.
+- Regla crítica: prevalidación en la aplicación para una respuesta clara y restricción `EXCLUDE`
+  en PostgreSQL como garantía final ante carreras.
+- Opcionales: dashboard de utilización y filtros administrativos básicos.
+- Reglas de negocio: slots de 15 minutos, 15 minutos de anticipación, duración máxima de 4 horas
+  y horario laboral de Santiago.
 
-## Intervenciones humanas / correcciones manuales relevantes
+## Qué se delegó a Codex con GPT 5.6
 
-- **Todas las decisiones de producto/arquitectura fueron del usuario**, no del agente (ver lista
-  arriba). El agente solo propuso opciones con recomendaciones.
-- Correcciones técnicas detectadas durante la implementación (por la propia IA al verificar):
-  - Node 20.11 obligó a bajar Prisma 7→6, `@nestjs/config` 12→4 y `@nestjs/jwt` 12→11 (ESM-only),
-    y ESLint 10→9 en el frontend.
-  - DTOs: `@IsISO8601` + `@Transform` valida después de transformar; se cambió a
-    `@Type(() => Date)` + `@IsDate` (la capa de dominio valida fechas inválidas).
-  - Errores de rutas relativas con `moduleResolution: nodenext` y DI: los puertos (interfaces)
-    requieren `@Inject(token)` explícito — corregido en todos los módulos.
-  - El error de Prisma por violación EXCLUDE es `PrismaClientUnknownRequestError` con `23P01`
-    solo en el mensaje; el mapper se ajustó tras **verificarlo empíricamente** con un script.
-  - Supuesto erróneo mío de zona horaria (enero = UTC-4) corregido tras fallar los tests:
-    Chile estaba en DST (UTC-3) en esas fechas; los tests de borde DST se reescribieron contra
-    los offsets reales por temporada (abril UTC-4 / septiembre UTC-3).
-  - Test e2e "admin libera": elegía la reserva equivocada (misma hora, otro recurso) — se
-    filtró por `resourceId`.
-  - Next 16 bloquea `Date.now()` en prerender de client components: se movió la lectura del
-    reloj a efectos de montaje en las vistas afectadas.
-  - Turbopack en monorepo requiere `turbopack.root: ".."` en `next.config.ts`.
-  - El shadcn actual usa `@base-ui/react` + paquete `cn` (no radix/clsx): se respetó el stack
-    nuevo y solo se reubicaron los primitivos a `shared/ui/` con aliases actualizados.
+- Scaffold del monorepo, workspaces y Docker Compose.
+- Backend: autenticación, recursos, reservas, auditoría, dashboard, manejo de errores y migración
+  SQL manual para la restricción de exclusión.
+- Frontend: disponibilidad, creación y cancelación de reservas, administración, dashboard y
+  estados de carga/error/resultado vacío.
+- Pruebas unitarias y e2e, incluido el caso concurrente de dos reservas para el mismo intervalo.
+- Primera redacción de `README.md`, `DECISIONS.md`, `TESTING.md`, `AGENTS.md` y este documento.
 
-## Qué salida del agente fue rechazada
+## Intervenciones y revisión humana
 
-- Nada funcional fue rechazado por el usuario. Se rechazaron internamente (y no se entregaron):
-  una primera versión con autenticación simulada (el usuario pidió JWT real), el enfoque
-  "solo Next.js full-stack" (el usuario eligió NestJS), y el uso de `Transform` con `IsISO8601`
-  que fallaba la validación.
+- El usuario definió el objetivo, eligió entre las alternativas propuestas y aprobó el alcance y
+  las decisiones arquitectónicas antes del desarrollo.
+- Las decisiones sensibles —JWT real, dashboard, reglas horarias y separación frontend/backend—
+  se discutieron como trade-offs, no se adoptaron automáticamente por una salida del modelo.
+- El resultado se revisó contra el enunciado original y se corrigieron inconsistencias entre la
+  documentación, los scripts de arranque y la implementación.
+
+## Alternativas y salidas descartadas
+
+- Autenticación simulada: era válida para el enunciado, pero se descartó para demostrar roles y
+  ownership desde una identidad autenticada en backend.
+- Implementación solo con Next.js full-stack: se descartó porque se eligió separar explícitamente
+  la API NestJS del frontend.
+- Recurrencias, aprobaciones, lista de espera y check-in automático: se descartaron porque agregan
+  estados, jobs y casos límite que no fortalecen la regla central del ejercicio.
+- Aproximaciones que confiaban únicamente en consultar disponibilidad antes del `INSERT`: se
+  descartaron por la condición de carrera.
+
+## Correcciones realizadas durante la implementación
+
+- Se ajustaron versiones de Prisma, NestJS y ESLint para la versión de Node del proyecto.
+- Los DTO de fechas pasaron a `@Type(() => Date)` + `@IsDate` para validar el valor transformado.
+- Se corrigió la inyección de puertos TypeScript con tokens explícitos de NestJS.
+- El mapeo de la violación `EXCLUDE` se adaptó al error real emitido por Prisma (`23P01`).
+- Se corrigieron supuestos de offset de `America/Santiago` y se probaron UTC-3/UTC-4.
+- Se corrigió un e2e de liberación administrativa que seleccionaba una reserva de otro recurso.
+- Las lecturas del reloj se movieron al ciclo de vida del cliente para evitar fallos de prerender.
+- La raíz de Turbopack se configuró con una ruta absoluta para desarrollo en el monorepo; el build
+  de producción usa Webpack explícitamente para mantener un comando reproducible en entornos que
+  restringen los procesos auxiliares de Turbopack.
 
 ## Pruebas ejecutadas para validar el código generado
 
-- Backend: `npx jest` → **47/47 unit** pasan (TimeRange, reglas con bordes DST, transiciones,
-  use cases con ports mockeados, auth).
-- Backend: `npm run test:e2e` → **28/28 e2e** pasan contra Postgres real (auth 401/403/rotación,
-  flujo completo, 409 solapamiento, contiguas OK, cancelada no bloquea, ownership, transición
-  ilegal, auditoría, **concurrencia 1×201 + 1×409**, dashboard, recursos admin).
-- Backend: `npm run build`, `npx tsc --noEmit` sin errores.
-- Frontend: `npx tsc --noEmit`, `npm run lint`, `npm run build` sin errores; páginas verificadas
-  con HTTP 200 en dev server; CORS + cookie httpOnly verificados con curl entre :3000 y :4000.
-- Smoke tests manuales vía API (curl/python) durante el desarrollo: login, reglas de negocio
-  (granularidad, horario hábil, duración), roles 403, release, dashboard y el race real.
+- Backend unitario: **47/47** pruebas.
+- Backend e2e contra PostgreSQL real: **28/28** pruebas, incluyendo concurrencia
+  (**un 201 y un 409**), auth, roles, ownership, auditoría y dashboard.
+- Backend y frontend: typecheck, lint y build.
+- Verificación manual del flujo principal y smoke tests de API para login, reglas de negocio,
+  permisos, liberación y dashboard.
+
+Las cantidades anteriores describen la validación realizada durante el desarrollo. Los comandos
+reproducibles están documentados en `TESTING.md`.

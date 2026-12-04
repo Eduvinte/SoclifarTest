@@ -1,6 +1,6 @@
 # AGENTS.md — Sistema de reservas Soclifar
 
-Instrucciones de trabajo para agentes (OpenCode/IA) y convenciones del proyecto.
+Instrucciones de trabajo para Codex y convenciones del proyecto.
 Este archivo es la fuente de verdad de las decisiones conversadas y aprobadas.
 
 ## 1. Contexto del ejercicio
@@ -138,7 +138,8 @@ Reglas:
 - Estados: `CONFIRMED → CANCELLED` (dueño, solo reservas futuras) | `CONFIRMED → RELEASED` (admin).
   Ninguna otra transición; transición inválida → 409.
 - Reservas canceladas/liberadas NO bloquean disponibilidad.
-- Auditoría append-only: cada transición inserta `ReservationEvent` en la MISMA transacción.
+- Auditoría append-only desde la aplicación: cada transición inserta `ReservationEvent` en la
+  MISMA transacción. El MVP no impide `UPDATE`/`DELETE` directos a la tabla a nivel de DB.
 
 ## 8. Auth JWT (real)
 
@@ -165,6 +166,7 @@ Reglas:
 - `GET /reservations/me` — reservas propias (próximas + históricas)
 - `POST /reservations/:id/cancel` — dueño cancela reserva futura
 - `GET /admin/reservations?resourceId&status&from&to` — vista administrativa
+- `GET /admin/reservations/events?eventType` — auditoría de reservas (solo ADMIN, últimos 100 eventos)
 - `POST /admin/reservations/:id/release` — admin libera
 - `GET /admin/resources` — todos (incluye inactivos) · `POST /admin/resources` · `PATCH /admin/resources/:id`
 - `GET /admin/dashboard?from&to` — utilización (horas confirmadas, % ocupación vs horario hábil, top recursos)

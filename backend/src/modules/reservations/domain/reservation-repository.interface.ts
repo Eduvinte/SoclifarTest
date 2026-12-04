@@ -1,6 +1,7 @@
 import {
   NewReservationEvent,
   Reservation,
+  ReservationEventType,
   ReservationStatus,
 } from './reservation.entity';
 
@@ -20,6 +21,33 @@ export interface ReservationFilter {
   status?: ReservationStatus;
   from?: Date;
   to?: Date;
+}
+
+export interface ReservationEventFilter {
+  eventType?: ReservationEventType;
+}
+
+export interface ReservationAuditEvent {
+  id: string;
+  reservationId: string;
+  eventType: ReservationEventType;
+  details: unknown;
+  createdAt: Date;
+  actor: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  reservation: {
+    id: string;
+    startAt: Date;
+    endAt: Date;
+    status: ReservationStatus;
+    resourceName: string;
+    resourceSite: string;
+    userName: string;
+    userEmail: string;
+  };
 }
 
 export interface CreateReservationData {
@@ -48,6 +76,7 @@ export interface ReservationRepositoryPort {
     to: Date,
   ): Promise<BusyInterval[]>;
   findAll(filter: ReservationFilter): Promise<Reservation[]>;
+  findEvents(filter: ReservationEventFilter): Promise<ReservationAuditEvent[]>;
   findConfirmedInRange(from: Date, to: Date): Promise<ConfirmedRangeRow[]>;
   createWithEvent(
     data: CreateReservationData,

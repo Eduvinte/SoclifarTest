@@ -32,7 +32,8 @@ Requiere `docker compose up -d db` y migraciones aplicadas. Cubre:
   devuelve intervalos consistentes, usuario no cancela reserva ajena (403), no ve reservas
   ajenas, transición ilegal (cancelar cancelada) 409, fin de semana rechazado, admin libera y
   **el horario queda libre**, auditoría: cada transición registra `ReservationEvent` con actor,
-  admin lista con filtros + dashboard, admin crea/actualiza/desactiva recursos (desactivado no
+  endpoint de auditoría visible para ADMIN y denegado a USER, filtro por tipo de evento, admin
+  lista reservas con filtros + dashboard, admin crea/actualiza/desactiva recursos (desactivado no
   reservable), USER sin rol admin → 403.
 - **CONCURRENCIA (test crítico)**: 2 POST simultáneos (`Promise.all`) del mismo recurso/horario
   → exactamente **un 201 y un 409**. La garantía es la restricción EXCLUDE; el test fallaría si
@@ -47,6 +48,17 @@ suite (entorno demo). Documentado para no sorprender a quien use datos de prueba
 - Páginas verificadas con HTTP 200 en dev server y CORS/cookie verificados entre :3000 y :4000.
 - **Verificación manual** del flujo (login → disponibilidad → reserva → cancelación → admin) al
   levantar la app. La lógica de negocio en el frontend es solo UX; la autoridad es el backend.
+- Disponibilidad verificada en vistas Día/Semana: navegación de fechas, selector de recurso,
+  scroll interno 08:00–19:00, encabezados fijos y selección de slot → diálogo con hora correcta
+  y duración mínima seleccionable de 15 minutos.
+- En Mis reservas, la acción Cancelar se presenta solo en reservas futuras confirmadas; el
+  historial conserva estado y detalle sin ofrecer una transición que el backend rechazaría.
+- En Administración → Auditoría, se verificó la tabla de eventos, los datos de actor y propietario,
+  el orden más reciente primero y el filtro por creación, cancelación o liberación.
+- Selector de fecha verificado abierto sobre la grilla, incluyendo navegación entre meses; la
+  capa flotante permanece por encima del encabezado sticky.
+- Layout autenticado comprobado en escritorio y viewport móvil de 390 × 844 CSS px, sin overflow
+  horizontal del documento. Consola del navegador revisada sin errores ni advertencias vigentes.
 
 ## Qué NO se probó (y por qué)
 
@@ -64,10 +76,11 @@ suite (entorno demo). Documentado para no sorprender a quien use datos de prueba
 ## Cómo correr
 
 ```bash
-npm run db:up && npm run db:migrate && npm run db:seed   # preparar entorno
+npm run db:generate && npm run db:up                     # cliente Prisma + Postgres
+npm run db:migrate && npm run db:seed                    # esquema + datos demo
 npm test                                                  # unit backend
 npm run test:e2e                                          # e2e backend (Postgres real)
-npm run lint && npm run build                             # ambos proyectos
+npm run typecheck && npm run lint && npm run build        # ambos proyectos
 ```
 
 ## Decisiones de la estrategia

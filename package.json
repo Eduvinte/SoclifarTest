@@ -12,6 +12,7 @@
     "dev:web": "npm run dev -w frontend",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
+    "db:generate": "npm run prisma:generate -w backend",
     "db:migrate": "npm run prisma:migrate -w backend",
     "db:seed": "npm run prisma:seed -w backend",
     "db:reset": "npm run prisma:reset -w backend",
