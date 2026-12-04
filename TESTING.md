@@ -1,0 +1,78 @@
+# TESTING.md — Estrategia de calidad
+
+No buscamos cobertura completa: el esfuerzo se concentra donde está el riesgo (integridad de
+datos, concurrencia, autorización, trazabilidad) y se declara explícitamente qué NO se probó.
+
+## Qué se probó
+
+### Backend — unit (47 tests, `npm test`)
+
+Sin base de datos. Reglas puras y orquestación con puertos mockeados:
+
+- `TimeRange`: solapamientos (parcial/total), **contiguos NO se solapan**, separados, rango inválido.
+- `BusinessRulesPolicy` (en hora local de la sede): granularidad 15 min, anticipación exacta de
+  15 min y su violación, duración 4h exactas vs 4h15, horario hábil (antes de 08:00, después de
+  19:00, 19:00 exacto válido), fin de semana, cruce de medianoche, y **zona horaria por temporada
+  (borde DST de Chile)**: abril UTC-4 y septiembre UTC-3 — una validación con offset fijo fallaría.
+- `Reservation` (máquina de estados): cancelar por dueño/ajeno (403), reserva pasada (400),
+  estado inválido (409), liberar confirmada y rechazar liberar no confirmada.
+- Use cases con ports mockeados: crear (evento CREATED con actor), reglas → 400, recurso
+  inexistente → 404, inactivo → 400, solapamiento → 409, cancelar (ownership/404/evento),
+  liberar (404/409/evento), register (duplicado → 409), login (credenciales → 401).
+
+### Backend — e2e contra Postgres real (28 tests, `npm run test:e2e`)
+
+Requiere `docker compose up -d db` y migraciones aplicadas. Cubre:
+
+- **Auth**: registro, duplicado 409, contraseña corta 400, login + cookie httpOnly, 401 con
+  credenciales malas, `/auth/me`, 401 sin token/token inválido, **refresh con rotación** (el
+  token viejo queda inservible), refresh sin cookie 401, logout revoca.
+- **Flujo completo**: crear 201, ver en `/reservations/me`, solapamiento 409, **contiguas OK**,
+  simultáneas en recursos DIFERENTES OK, **cancelada no bloquea el horario**, availability
+  devuelve intervalos consistentes, usuario no cancela reserva ajena (403), no ve reservas
+  ajenas, transición ilegal (cancelar cancelada) 409, fin de semana rechazado, admin libera y
+  **el horario queda libre**, auditoría: cada transición registra `ReservationEvent` con actor,
+  admin lista con filtros + dashboard, admin crea/actualiza/desactiva recursos (desactivado no
+  reservable), USER sin rol admin → 403.
+- **CONCURRENCIA (test crítico)**: 2 POST simultáneos (`Promise.all`) del mismo recurso/horario
+  → exactamente **un 201 y un 409**. La garantía es la restricción EXCLUDE; el test fallaría si
+  alguien la eliminara o si el mapeo `23P01 → 409` se rompiera.
+
+Nota de aislamiento: los e2e **limpian las reservas de usuarios `@demo.cl`** al iniciar cada
+suite (entorno demo). Documentado para no sorprender a quien use datos de prueba.
+
+### Frontend
+
+- `tsc --noEmit` (typecheck), ESLint y `next build` en verde.
+- Páginas verificadas con HTTP 200 en dev server y CORS/cookie verificados entre :3000 y :4000.
+- **Verificación manual** del flujo (login → disponibilidad → reserva → cancelación → admin) al
+  levantar la app. La lógica de negocio en el frontend es solo UX; la autoridad es el backend.
+
+## Qué NO se probó (y por qué)
+
+- **Tests automatizados del frontend** (Playwright/unidad de hooks/services): el riesgo del
+  ejercicio está en backend; el tiempo se priorizó en e2e de API. Los servicios usan
+  `http-client` (única capa con fetch), lo que los hace trivialmente mockeables después.
+- **Carga/estrés** (800 usuarios, 20k reservas/mes): no aporta al flujo central; el cuello
+  real (solapamiento) está protegido por índice GiST en DB.
+- **Recuperación ante caídas / backups**: fuera de alcance del MVP; documentado como deuda.
+- **Bordes de DST en e2e**: cubiertos en unit con fechas reales de cambio de hora de Chile;
+  ejecutar lo mismo en e2e no añade garantía distinta.
+- **Seguridad de auth en red real** (rate-limiting, HTTPS, robo de cookie): no implementados;
+  documentado como deuda técnica en `DECISIONS.md`.
+
+## Cómo correr
+
+```bash
+npm run db:up && npm run db:migrate && npm run db:seed   # preparar entorno
+npm test                                                  # unit backend
+npm run test:e2e                                          # e2e backend (Postgres real)
+npm run lint && npm run build                             # ambos proyectos
+```
+
+## Decisiones de la estrategia
+
+- El esfuerzo siguió la regla "poner pruebas donde existe riesgo": las reglas de negocio y la
+  máquina de estados se testean puras (rápidas, sin DB); la concurrencia y autorización se
+  testean contra la infraestructura real (Postgres), porque un mock no demostraría nada.
+- No se desactivó ni ocultó ningún test para lograr verde: todos los comandos pasan tal cual.
