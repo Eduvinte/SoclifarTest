@@ -24,6 +24,23 @@ import { BarChart3Icon, CalendarClockIcon, DatabaseIcon, HistoryIcon } from 'luc
 type Tab = 'reservations' | 'resources' | 'dashboard' | 'audit';
 type EventFilter = ReservationEventType | 'ALL';
 
+const EVENT_LABELS: Record<ReservationEventType, string> = {
+  CREATED: 'Creada',
+  CHECKED_IN: 'Check-in',
+  CANCELLED: 'Cancelada',
+  RELEASED: 'Liberada',
+  NO_SHOW: 'No-show',
+};
+
+const EVENT_FILTERS: { value: EventFilter; label: string }[] = [
+  { value: 'ALL', label: 'Todos los eventos' },
+  { value: 'CREATED', label: 'Creaciones' },
+  { value: 'CHECKED_IN', label: 'Check-ins' },
+  { value: 'CANCELLED', label: 'Cancelaciones' },
+  { value: 'RELEASED', label: 'Liberaciones' },
+  { value: 'NO_SHOW', label: 'No-shows' },
+];
+
 export function AdminPage() {
   const { user, status } = useAuth();
   const router = useRouter();
@@ -95,20 +112,15 @@ export function AdminPage() {
             <Select value={eventFilter} onValueChange={(value) => setEventFilter(value as EventFilter)}>
               <SelectTrigger className="w-full sm:w-52" aria-label="Filtrar eventos de auditoría">
                 <SelectValue>
-                  {eventFilter === 'ALL'
-                    ? 'Todos los eventos'
-                    : eventFilter === 'CREATED'
-                      ? 'Creaciones'
-                      : eventFilter === 'CANCELLED'
-                        ? 'Cancelaciones'
-                        : 'Liberaciones'}
+                  {EVENT_FILTERS.find((option) => option.value === eventFilter)?.label}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">Todos los eventos</SelectItem>
-                <SelectItem value="CREATED">Creaciones</SelectItem>
-                <SelectItem value="CANCELLED">Cancelaciones</SelectItem>
-                <SelectItem value="RELEASED">Liberaciones</SelectItem>
+                {EVENT_FILTERS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -143,16 +155,12 @@ export function AdminPage() {
                             variant={
                               event.eventType === 'CREATED'
                                 ? 'default'
-                                : event.eventType === 'CANCELLED'
+                                : event.eventType === 'CANCELLED' || event.eventType === 'NO_SHOW'
                                   ? 'destructive'
                                   : 'secondary'
                             }
                           >
-                            {event.eventType === 'CREATED'
-                              ? 'Creada'
-                              : event.eventType === 'CANCELLED'
-                                ? 'Cancelada'
-                                : 'Liberada'}
+                            {EVENT_LABELS[event.eventType]}
                           </Badge>
                         </div>
                       </TableCell>
@@ -163,8 +171,12 @@ export function AdminPage() {
                         </span>
                       </TableCell>
                       <TableCell>
-                        <span className="block font-medium">{event.actor.name}</span>
-                        <span className="block text-xs text-text-muted">{event.actor.email}</span>
+                        <span className="block font-medium">
+                          {event.actorType === 'SYSTEM' ? 'Sistema' : event.actor?.name}
+                        </span>
+                        <span className="block text-xs text-text-muted">
+                          {event.actorType === 'SYSTEM' ? 'Proceso automático' : event.actor?.email}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <span className="block">{event.reservation.userName}</span>

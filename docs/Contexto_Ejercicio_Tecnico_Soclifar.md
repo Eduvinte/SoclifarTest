@@ -51,7 +51,7 @@ Para un MVP de 4–5 horas, implementar solo funcionalidades opcionales que refu
 - **Búsqueda y filtros básicos** por tipo, sede o nombre del recurso, si el tiempo alcanza.
 - **Capacidad y atributos básicos** del recurso, solo si se pueden representar de forma sencilla.
 
-No implementar de entrada recurrencias, lista de espera, check-in automático ni aprobaciones: agregan estados, reglas y casos límite. Dashboard también puede quedar fuera porque no es necesario para demostrar el flujo principal. Esta es una propuesta, no un requisito del enunciado; documentar la decisión final en `DECISIONS.md`.
+No implementar de entrada recurrencias, lista de espera, check-in automático ni aprobaciones: agregan estados, reglas y casos límite. Dashboard también puede quedar fuera porque no es necesario para demostrar el flujo principal. Esta fue una propuesta inicial, no el alcance final: check-in/no-show se incorporó después como ampliación autorizada y la decisión vigente está documentada en `DECISIONS.md`.
 
 ## 4. Decisiones que el ejercicio deja al desarrollador
 

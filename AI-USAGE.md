@@ -8,7 +8,8 @@ Transparencia sobre qué se usó, cómo se estructuró el trabajo, qué se deleg
   comparación de alternativas, identificación de riesgos y definición de criterios de aceptación.
 - **Codex con GPT 5.6** para el desarrollo: scaffold, implementación, pruebas, correcciones y
   documentación del proyecto.
-- Fecha principal de la sesión de desarrollo: 4 de diciembre de 2026.
+- Fecha principal de la sesión de desarrollo: 4 de diciembre de 2026; ampliación de check-in/no-show:
+  14 de diciembre de 2026.
 
 ## Cómo se entregó y estructuró el contexto
 
@@ -32,7 +33,8 @@ Transparencia sobre qué se usó, cómo se estructuró el trabajo, qué se deleg
   simulada, para demostrar autorización y ownership en un límite de confianza real.
 - Regla crítica: prevalidación en la aplicación para una respuesta clara y restricción `EXCLUDE`
   en PostgreSQL como garantía final ante carreras.
-- Opcionales: dashboard de utilización y filtros administrativos básicos.
+- Opcionales iniciales: dashboard de utilización y filtros administrativos básicos. Check-in y
+  no-show se planificaron e implementaron después, con autorización expresa para ampliar el alcance.
 - Reglas de negocio: slots de 15 minutos, 15 minutos de anticipación, duración máxima de 4 horas
   y horario laboral de Santiago.
 
@@ -61,8 +63,9 @@ Transparencia sobre qué se usó, cómo se estructuró el trabajo, qué se deleg
   ownership desde una identidad autenticada en backend.
 - Implementación solo con Next.js full-stack: se descartó porque se eligió separar explícitamente
   la API NestJS del frontend.
-- Recurrencias, aprobaciones, lista de espera y check-in automático: se descartaron porque agregan
-  estados, jobs y casos límite que no fortalecen la regla central del ejercicio.
+- Recurrencias, aprobaciones y lista de espera se descartaron porque agregan políticas y casos
+  límite que no fortalecen la regla central del ejercicio. Check-in se reconsideró posteriormente
+  al recibir autorización para una evolución funcional del MVP.
 - Aproximaciones que confiaban únicamente en consultar disponibilidad antes del `INSERT`: se
   descartaron por la condición de carrera.
 
@@ -72,6 +75,8 @@ Transparencia sobre qué se usó, cómo se estructuró el trabajo, qué se deleg
 - Los DTO de fechas pasaron a `@Type(() => Date)` + `@IsDate` para validar el valor transformado.
 - Se corrigió la inyección de puertos TypeScript con tokens explícitos de NestJS.
 - El mapeo de la violación `EXCLUDE` se adaptó al error real emitido por Prisma (`23P01`).
+- La migración de check-in se dividió en dos porque PostgreSQL exige confirmar valores nuevos de
+  un enum antes de utilizarlos en una restricción parcial.
 - Se corrigieron supuestos de offset de `America/Santiago` y se probaron UTC-3/UTC-4.
 - Se corrigió un e2e de liberación administrativa que seleccionaba una reserva de otro recurso.
 - Las lecturas del reloj se movieron al ciclo de vida del cliente para evitar fallos de prerender.
@@ -81,8 +86,8 @@ Transparencia sobre qué se usó, cómo se estructuró el trabajo, qué se deleg
 
 ## Pruebas ejecutadas para validar el código generado
 
-- Backend unitario: **47/47** pruebas.
-- Backend e2e contra PostgreSQL real: **28/28** pruebas, incluyendo concurrencia
+- Backend unitario: **55/55** pruebas.
+- Backend e2e contra PostgreSQL real: **32/32** pruebas, incluyendo concurrencia
   (**un 201 y un 409**), auth, roles, ownership, auditoría y dashboard.
 - Backend y frontend: typecheck, lint y build.
 - Verificación manual del flujo principal y smoke tests de API para login, reglas de negocio,

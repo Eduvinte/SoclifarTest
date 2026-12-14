@@ -63,11 +63,12 @@ También puedes registrarte desde la UI (`/registro`), el rol nuevo es `USER`.
 
 1. **Disponibilidad** (`/`): lista de recursos activos, vista diaria o semanal con slots de 15 min
    (08:00–19:00, hora de Santiago), selección de slot → modal de reserva.
-2. **Mis reservas** (`/mis-reservas`): próximas e históricas, cancelar reservas futuras propias.
+2. **Mis reservas** (`/mis-reservas`): próximas e históricas, cancelar reservas futuras propias y
+   hacer check-in desde 15 minutos antes hasta 15 minutos después del inicio.
 3. **Administración** (`/admin`, solo rol ADMIN): gestionar recursos (crear/editar/activar-desactivar),
    filtrar reservas por estado, liberar reservas y consultar el dashboard de utilización (horas
    confirmadas, % ocupación, top recursos y desglose por tipo). La pestaña Auditoría muestra quién
-   creó, canceló o liberó una reserva y cuándo ocurrió.
+   creó, registró, canceló, liberó o marcó como no-show una reserva y cuándo ocurrió.
 
 ## Reglas de negocio
 
@@ -76,15 +77,17 @@ También puedes registrarte desde la UI (`/registro`), el rol nuevo es `USER`.
 - Granularidad y duración mínima 15 min · anticipación mínima 15 min · duración máxima 4 horas
   (medida en hora local).
 - No se puede reservar en el pasado ni recursos inactivos.
-- Estados: `CONFIRMED → CANCELLED` (dueño, solo futuras) o `CONFIRMED → RELEASED` (admin).
-- Canceladas/liberadas no bloquean disponibilidad.
+- Estados: `CONFIRMED → CANCELLED` (dueño), `CONFIRMED → CHECKED_IN` (dueño dentro de la ventana),
+  `CONFIRMED → NO_SHOW` (sistema) y `CONFIRMED|CHECKED_IN → RELEASED` (admin).
+- Un proceso cada minuto marca no-show al vencer 15 minutos de tolerancia. `CONFIRMED` y
+  `CHECKED_IN` bloquean; canceladas, liberadas y no-shows no bloquean disponibilidad.
 - Cada transición inserta un `ReservationEvent` en la misma transacción. La auditoría es
   append-only por contrato de la aplicación; el MVP no lo refuerza con permisos o triggers en DB.
 
 ## No-solapamiento (regla crítica)
 
 La base de datos es la última barrera: restricción `EXCLUDE` de PostgreSQL (`btree_gist`) que
-impide que dos reservas `CONFIRMED` del mismo recurso se solapen. Dos intentos concurrentes por
+impide que dos reservas bloqueantes (`CONFIRMED` o `CHECKED_IN`) del mismo recurso se solapen. Dos intentos concurrentes por
 el mismo recurso/horario terminan en exactamente **un 201 y un 409** (verificado con test e2e).
 Detalle completo en `DECISIONS.md`.
 
@@ -102,7 +105,7 @@ Detalle completo en `DECISIONS.md`.
 ## Contrato API
 
 - `GET /resources` · `GET /resources/:id/availability?from&to`
-- `POST /reservations` · `GET /reservations/me` · `POST /reservations/:id/cancel`
+- `POST /reservations` · `GET /reservations/me` · `POST /reservations/:id/cancel` · `POST /reservations/:id/check-in`
 - `GET /admin/reservations?resourceId&status&from&to` · `POST /admin/reservations/:id/release`
 - `GET /admin/reservations/events?eventType` (solo ADMIN, últimos 100 eventos)
 - `GET /admin/resources` · `POST /admin/resources` · `PATCH /admin/resources/:id`
@@ -113,8 +116,8 @@ Códigos: 400 reglas/validación · 401 no autenticado · 403 rol/ownership · 4
 ## Tests
 
 ```bash
-npm test              # backend: unit (47 tests) — reglas, TimeRange, transiciones, use cases
-npm run test:e2e      # backend: e2e contra Postgres real (29 tests) — incluye CONCURRENCIA
+npm test              # backend: unit (55 tests) — reglas, TimeRange, transiciones, use cases
+npm run test:e2e      # backend: e2e contra Postgres real (32 tests) — incluye CONCURRENCIA
 npm run lint          # eslint backend + frontend
 npm run typecheck     # TypeScript backend + frontend
 npm run build         # build ambos proyectos
@@ -128,7 +131,7 @@ Los e2e requieren `npm run db:up` + migraciones aplicadas y limpian las reservas
 - **Vercel**: frontend Next.js, root directory `frontend`, producción desde `main`.
 - **Railway**: API NestJS + PostgreSQL, migraciones antes de cada despliegue y health check
   público en `GET /health`.
-- **GitHub Actions**: lint, typecheck, 47 unit, 29 e2e con PostgreSQL 16 y builds de ambas apps.
+- **GitHub Actions**: lint, typecheck, 55 unit, 32 e2e con PostgreSQL 16 y builds de ambas apps.
 - Railway espera el resultado de CI antes del autodeploy; Vercel crea previews por rama.
 
 La configuración, variables, sesión cross-site y pasos iniciales están detallados en

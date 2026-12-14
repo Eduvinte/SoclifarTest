@@ -38,7 +38,7 @@ describe('CreateReservationUseCase', () => {
     findById: jest.fn(),
   } as unknown as jest.Mocked<ResourceRepositoryPort>;
 
-  const useCase = new CreateReservationUseCase(reservations, resources);
+  const useCase = new CreateReservationUseCase(reservations, resources, true);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -57,7 +57,11 @@ describe('CreateReservationUseCase', () => {
 
     expect(reservations.createWithEvent).toHaveBeenCalledTimes(1);
     const [data, event] = reservations.createWithEvent.mock.calls[0];
-    expect(data).toMatchObject({ userId: 'u1', resourceId: 'res-1' });
+    expect(data).toMatchObject({
+      userId: 'u1',
+      resourceId: 'res-1',
+      checkInRequired: true,
+    });
     expect(event).toMatchObject({
       actorUserId: 'u1',
       eventType: ReservationEventType.CREATED,

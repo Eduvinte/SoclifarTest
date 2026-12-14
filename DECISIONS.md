@@ -11,9 +11,11 @@ Tablas (snake_case vía `@@map` de Prisma):
 - **resources**: `id`, `name`, `type` (MEETING_ROOM / AV_EQUIPMENT / VISITOR_PARKING), `site`,
   `description`, `active`, timestamps. Sin borrado físico: los recursos se **desactivan**.
 - **reservations**: `id`, `resource_id`, `user_id`, `start_at`, `end_at` (`timestamptz`),
-  `status` (CONFIRMED / CANCELLED / RELEASED), timestamps.
-- **reservation_events** (auditoría append-only): `id`, `reservation_id`, `actor_user_id`,
-  `event_type` (CREATED / CANCELLED / RELEASED), `details` (JSON), `created_at`.
+  `status` (CONFIRMED / CHECKED_IN / CANCELLED / RELEASED / NO_SHOW), `check_in_required`,
+  timestamps.
+- **reservation_events** (auditoría append-only): `id`, `reservation_id`, `actor_user_id`
+  opcional, `actor_type` (USER / SYSTEM), `event_type` (CREATED / CHECKED_IN / CANCELLED /
+  RELEASED / NO_SHOW), `details` (JSON), `created_at`.
 - **refresh_tokens**: `id`, `user_id`, `token_hash` (sha256, único), `expires_at`, `revoked_at`.
 
 **Por qué:**
@@ -49,20 +51,20 @@ ALTER TABLE "reservations" ADD CONSTRAINT "reservations_no_overlap"
     "resource_id" WITH =,
     tstzrange("start_at", "end_at") WITH &&
   )
-  WHERE ("status" = 'CONFIRMED');
+  WHERE ("status" IN ('CONFIRMED', 'CHECKED_IN'));
 ```
 
 - Restricción `EXCLUDE` (extensión `btree_gist`) con índice GiST: rechaza a nivel de DB cualquier
-  par de filas CONFIRMED del mismo recurso cuyos intervalos semiabiertos se solapen.
-- `WHERE status = 'CONFIRMED'` (índice parcial): canceladas y liberadas **no bloquean**.
+  par de filas en estado bloqueante del mismo recurso cuyos intervalos semiabiertos se solapen.
+- `CONFIRMED` y `CHECKED_IN` bloquean. `CANCELLED`, `RELEASED` y `NO_SHOW` no bloquean.
 - La app **además** verifica solapamiento en el caso de uso (para dar un 409 claro antes de
   insertar), pero esa verificación NO es la garantía: dos peticiones simultáneas pueden pasarla
   a la vez. Si la carrera ocurre, el INSERT de la segunda viola el EXCLUDE (SQLSTATE `23P01`)
   y la infra lo convierte en `OverlapConflictError` → **HTTP 409**.
 - La migración es SQL manual (`prisma migrate dev --create-only`); Prisma la conserva en el
   historial de migraciones (el shadow DB se genera desde las migraciones, así que no hay drift).
-- `updateStatusWithEvent` usa `updateMany WHERE status='CONFIRMED'` para que las transiciones de
-  estado sean atómicas (una cancelación y una liberación concurrentes no pueden ambas ganar).
+- `transitionStatusWithEvent` usa `updateMany` condicionado por el estado de origen para que las
+  transiciones sean atómicas. Check-in, cancelación, liberación y no-show no pueden ganar a la vez.
 
 ### Qué pasa si dos personas reservan el mismo recurso al mismo tiempo
 
@@ -87,14 +89,33 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
 - No se implementó búsqueda de texto completo ni una experiencia avanzada de filtros. El objetivo
   fue reducir ruido operativo sin convertir el catálogo en un módulo de búsqueda independiente.
 
+**Ampliación posterior autorizada: check-in y liberación automática de no-shows.**
+
+El MVP original respetó el máximo de dos opcionales. Después de esa entrega se recibió autorización
+explícita para ampliar el alcance con check-in/no-show, por lo que se documenta como evolución y no
+como una tercera elección oculta del timebox original.
+
+- El propietario puede hacer check-in desde 15 minutos antes del inicio hasta antes de 15 minutos
+  después. El endpoint vuelve a validar ownership, estado y ventana; el frontend solo anticipa la UX.
+- Un job NestJS ejecutado cada minuto marca `NO_SHOW` las reservas que continúan `CONFIRMED` al
+  vencer la tolerancia. La actualización condicional hace el proceso idempotente entre instancias.
+- La carrera check-in vs no-show tiene un único ganador: ambos exigen que el estado todavía sea
+  `CONFIRMED`; se verificó contra PostgreSQL con una prueba e2e concurrente.
+- Los eventos automáticos usan `actor_type=SYSTEM` y `actor_user_id=NULL`, con un `CHECK` de DB que
+  impide atribuir una acción automática a un usuario ficticio o dejar un evento USER sin actor.
+- Rollout compatible: `check_in_required=false` para filas existentes. `CHECK_IN_ENABLED` controla
+  si las reservas nuevas entran en la política, evitando convertir historia previa en no-shows.
+- No se agregó QR, geolocalización ni `COMPLETED`: el check-in es una acción autenticada y el fin se
+  deriva del horario; el estado conserva el último resultado relevante para trazabilidad.
+
 **Descartados, con criterio:**
 
 - _Capacidad y atributos_: agregaría validaciones (aforo vs asistentes) sin demostrar nada
   nuevo en integridad de datos.
 - _Recurrentes_: el caso límite (series, excepciones, solapamientos entre series) es desproporcionado
   para 4–5 horas.
-- _Aprobación previa / check-in con liberación automática_: suman estados y jobs (no-shows) —
-  riesgo alto de bugs, beneficio marginal para demostrar el core.
+- _Aprobación previa_: requiere políticas por tipo de recurso, responsables y vencimiento de
+  solicitudes; sigue fuera del flujo mínimo.
 - _Lista de espera_: requiere políticas de promoción y notificaciones; fuera del flujo mínimo.
 - _Múltiples sedes/husos_: duplicaría la complejidad de zonas horarias; el modelo ya guarda
   `site` y valida con una zona configurable para crecer luego.
@@ -119,6 +140,9 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
    autoridad de disponibilidad: la DB sigue siendo la fuente de verdad.
 8. No se necesitan microservicios para este volumen: un monolito modular con la capa de datos
    correcta soporta 20k reservas/mes holgado. Medir antes de dividir.
+9. **Ejecución de no-shows**: el job embebido y el lote de 100 son suficientes para el MVP. Con
+   múltiples réplicas la transición ya es idempotente, pero se mediría el atraso y, si crece, se
+   movería a un worker/scheduler durable con reintentos y métrica de último ciclo exitoso.
 
 ## 5. Deuda técnica asumida conscientemente
 
@@ -152,13 +176,15 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
   forma explícita y acercarse a la consulta en DB.
 - **Append-only no reforzado por DB**: la aplicación nunca actualiza ni elimina eventos, pero no
   hay trigger ni rol de escritura restringido que bloquee una modificación SQL directa.
+- **Job de no-show embebido en la API**: depende de que al menos una instancia esté activa. La
+  transición es segura e idempotente, pero no existe todavía alerta por ciclos omitidos.
 
 ## 6. Supuestos menores
 
 - Reservas simultáneas del MISMO usuario: permitidas (no bloqueadas entre sí); solo el
   solapamiento de horario importa.
-- `GET /resources/:id/availability` devuelve los intervalos ocupados (confirmadas) del rango;
-  el cliente calcula los slots libres.
+- `GET /resources/:id/availability` devuelve los intervalos ocupados (`CONFIRMED` y `CHECKED_IN`)
+  del rango; el cliente calcula los slots libres.
 - Usuarios registrados desde la UI obtienen rol USER; no hay endpoint para crear admins.
 
 ## 7. Decisiones de interfaz y experiencia
@@ -191,6 +217,9 @@ horario". **Nunca dos éxitos.** Verificado con un test e2e que dispara 2 POST s
   de `reservation_events` y muestra acción, responsable, propietario, recurso y fecha. El endpoint
   limita la respuesta a los 100 eventos más recientes y permite filtrar por tipo; no expone
   escritura ni depende de información reconstruida en el cliente.
+- **Check-in contextual, no permanente.** “Mis reservas” muestra cuándo abrirá la ventana y solo
+  habilita la acción durante el periodo válido. El reloj se inicia en un efecto del cliente para no
+  introducir HTML dependiente de la hora durante el prerender de Next.js.
 
 ## 8. Decisiones de despliegue y entrega continua
 
@@ -226,7 +255,7 @@ La secuencia reproducible y la matriz de variables están en `DEPLOYMENT.md`.
 | Ver y cancelar reservas propias              | Cumplido | `GET /reservations/me`, `POST /reservations/:id/cancel` y vista Mis reservas.                                                      |
 | Trazabilidad de qué ocurrió y cuándo         | Cumplido | `reservation_events` con actor, tipo y fecha, escrito en la misma transacción, cubierto por e2e y visible en Auditoría para ADMIN. |
 | Perfiles USER y ADMIN con permisos distintos | Cumplido | Guard JWT + roles; administración de recursos y liberación solo para ADMIN.                                                        |
-| Máximo dos opcionales                        | Cumplido | Dashboard de utilización y filtros administrativos básicos; el resto está descartado en este documento.                            |
+| Máximo dos opcionales del MVP                | Cumplido | Dashboard y filtros fueron los dos originales; check-in/no-show se añadió después como ampliación expresamente autorizada.          |
 | Repositorio e instrucciones de arranque      | Cumplido | `README.md`, Docker Compose, migraciones, seed y archivos `.env.example`.                                                          |
 | Documento de decisiones                      | Cumplido | Este archivo cubre modelo, concurrencia, descartes, escala y deuda.                                                                |
 | Transparencia de uso de IA                   | Cumplido | `AI-USAGE.md`.                                                                                                                     |

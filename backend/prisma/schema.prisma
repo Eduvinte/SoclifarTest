@@ -24,18 +24,29 @@ enum ResourceType {
 
 enum ReservationStatus {
   CONFIRMED
+  CHECKED_IN
   CANCELLED
   RELEASED
+  NO_SHOW
 
   @@map("reservation_status")
 }
 
 enum ReservationEventType {
   CREATED
+  CHECKED_IN
   CANCELLED
   RELEASED
+  NO_SHOW
 
   @@map("reservation_event_type")
+}
+
+enum ReservationEventActorType {
+  USER
+  SYSTEM
+
+  @@map("reservation_event_actor_type")
 }
 
 model User {
@@ -67,17 +78,18 @@ model Resource {
 }
 
 model Reservation {
-  id         String            @id @default(uuid()) @map("id")
-  resourceId String            @map("resource_id")
-  userId     String            @map("user_id")
-  startAt    DateTime          @db.Timestamptz() @map("start_at")
-  endAt      DateTime          @db.Timestamptz() @map("end_at")
-  status     ReservationStatus @default(CONFIRMED) @map("status")
-  createdAt  DateTime          @default(now()) @map("created_at")
-  updatedAt  DateTime          @updatedAt @map("updated_at")
-  resource   Resource          @relation(fields: [resourceId], references: [id], onDelete: Restrict)
-  user       User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  events     ReservationEvent[]
+  id              String            @id @default(uuid()) @map("id")
+  resourceId      String            @map("resource_id")
+  userId          String            @map("user_id")
+  startAt         DateTime          @db.Timestamptz() @map("start_at")
+  endAt           DateTime          @db.Timestamptz() @map("end_at")
+  status          ReservationStatus @default(CONFIRMED) @map("status")
+  checkInRequired Boolean           @default(false) @map("check_in_required")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+  resource        Resource          @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  events          ReservationEvent[]
 
   @@index([resourceId, startAt, endAt])
   @@index([userId, startAt])
@@ -86,14 +98,15 @@ model Reservation {
 }
 
 model ReservationEvent {
-  id            String                @id @default(uuid()) @map("id")
-  reservationId String                @map("reservation_id")
-  actorUserId   String                @map("actor_user_id")
-  eventType     ReservationEventType  @map("event_type")
-  details       Json?                 @map("details")
-  createdAt     DateTime              @default(now()) @map("created_at")
-  reservation   Reservation           @relation(fields: [reservationId], references: [id], onDelete: Restrict)
-  actor         User                  @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  id            String                    @id @default(uuid()) @map("id")
+  reservationId String                    @map("reservation_id")
+  actorUserId   String?                   @map("actor_user_id")
+  actorType     ReservationEventActorType @default(USER) @map("actor_type")
+  eventType     ReservationEventType      @map("event_type")
+  details       Json?                     @map("details")
+  createdAt     DateTime                  @default(now()) @map("created_at")
+  reservation   Reservation               @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  actor         User?                     @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
 
   @@index([reservationId])
   @@map("reservation_events")

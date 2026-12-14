@@ -136,9 +136,12 @@ Reglas:
 - Duración máxima: 4 horas (medida en hora local, no UTC — ojo DST).
 - Horario hábil: lunes a viernes, 08:00–19:00 (ambos extremos dentro; sin cruce de medianoche).
 - No reservar en el pasado ni recursos inactivos.
-- Estados: `CONFIRMED → CANCELLED` (dueño, solo reservas futuras) | `CONFIRMED → RELEASED` (admin).
-  Ninguna otra transición; transición inválida → 409.
-- Reservas canceladas/liberadas NO bloquean disponibilidad.
+- Estados: `CONFIRMED → CANCELLED` (dueño, solo futuras), `CONFIRMED → CHECKED_IN` (dueño,
+  ventana -15/+15 min), `CONFIRMED → NO_SHOW` (sistema) y `CONFIRMED|CHECKED_IN → RELEASED`
+  (admin). Transición inválida → 409.
+- `CONFIRMED` y `CHECKED_IN` bloquean; `CANCELLED`, `RELEASED` y `NO_SHOW` no bloquean.
+- `CHECK_IN_ENABLED` decide si reservas nuevas requieren check-in. Las anteriores conservan
+  `check_in_required=false` para no aplicar la política retroactivamente.
 - Auditoría append-only desde la aplicación: cada transición inserta `ReservationEvent` en la
   MISMA transacción. El MVP no impide `UPDATE`/`DELETE` directos a la tabla a nivel de DB.
 
@@ -167,6 +170,7 @@ Reglas:
 - `POST /reservations` — crear reserva (201; 409 solapamiento; 400 reglas)
 - `GET /reservations/me` — reservas propias (próximas + históricas)
 - `POST /reservations/:id/cancel` — dueño cancela reserva futura
+- `POST /reservations/:id/check-in` — dueño registra uso dentro de la ventana
 - `GET /admin/reservations?resourceId&status&from&to` — vista administrativa
 - `GET /admin/reservations/events?eventType` — auditoría de reservas (solo ADMIN, últimos 100 eventos)
 - `POST /admin/reservations/:id/release` — admin libera
@@ -182,7 +186,7 @@ Códigos: 400 validación/reglas · 401 no autenticado · 403 rol/ownership · 4
 ```sql
 ALTER TABLE "reservations" ADD CONSTRAINT "reservations_no_overlap"
   EXCLUDE USING gist ("resource_id" WITH =, tstzrange("start_at", "end_at") WITH &&)
-  WHERE ("status" = 'CONFIRMED');
+  WHERE ("status" IN ('CONFIRMED', 'CHECKED_IN'));
 ```
 
 - La app además verifica solapamiento en la transacción y mapea errores `23P01` → `OverlapConflictError` → HTTP 409.
@@ -197,7 +201,7 @@ ALTER TABLE "reservations" ADD CONSTRAINT "reservations_no_overlap"
     duración, horario hábil, borde DST de Chile), use cases con ports mockeados (ownership, estados).
   - e2e (Postgres real vía docker): auth 401/403, flujo completo, solapamiento 409, contiguas OK,
     cancelada no bloquea, ownership, transición ilegal, CONCURRENCIA (2 POST simultáneos → 1×201 + 1×409),
-    auditoría (eventos correctos con actor).
+    check-in/no-show y su carrera atómica, auditoría (eventos correctos con actor USER/SYSTEM).
 - Frontend: build/lint/typecheck + verificación manual. Tests de http-client/services solo si sobra tiempo.
 - e2e requiere `docker compose up -d db` y migraciones aplicadas (documentado en README/TESTING).
 

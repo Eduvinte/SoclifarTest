@@ -22,4 +22,8 @@ export const reservationService = {
   cancel(id: string) {
     return http<Reservation>(`/reservations/${id}/cancel`, { method: 'POST' });
   },
+
+  checkIn(id: string) {
+    return http<Reservation>(`/reservations/${id}/check-in`, { method: 'POST' });
+  },
 };

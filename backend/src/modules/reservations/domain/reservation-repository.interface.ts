@@ -1,6 +1,7 @@
 import {
   NewReservationEvent,
   Reservation,
+  ReservationEventActorType,
   ReservationEventType,
   ReservationStatus,
 } from './reservation.entity';
@@ -10,7 +11,7 @@ export interface BusyInterval {
   endAt: Date;
 }
 
-export interface ConfirmedRangeRow {
+export interface BlockingRangeRow {
   resourceId: string;
   startAt: Date;
   endAt: Date;
@@ -33,11 +34,12 @@ export interface ReservationAuditEvent {
   eventType: ReservationEventType;
   details: unknown;
   createdAt: Date;
+  actorType: ReservationEventActorType;
   actor: {
     id: string;
     name: string;
     email: string;
-  };
+  } | null;
   reservation: {
     id: string;
     startAt: Date;
@@ -55,11 +57,12 @@ export interface CreateReservationData {
   userId: string;
   startAt: Date;
   endAt: Date;
+  checkInRequired: boolean;
 }
 
 /**
  * Puerto de repositorio de reservas.
- * Los métodos createWithEvent / updateStatusWithEvent garantizan atomicidad
+ * Los métodos createWithEvent / transitionStatusWithEvent garantizan atomicidad
  * (reserva + evento de auditoría en la MISMA transacción) dentro de infra.
  */
 export interface ReservationRepositoryPort {
@@ -77,16 +80,18 @@ export interface ReservationRepositoryPort {
   ): Promise<BusyInterval[]>;
   findAll(filter: ReservationFilter): Promise<Reservation[]>;
   findEvents(filter: ReservationEventFilter): Promise<ReservationAuditEvent[]>;
-  findConfirmedInRange(from: Date, to: Date): Promise<ConfirmedRangeRow[]>;
+  findBlockingInRange(from: Date, to: Date): Promise<BlockingRangeRow[]>;
   createWithEvent(
     data: CreateReservationData,
     event: NewReservationEvent,
   ): Promise<Reservation>;
-  updateStatusWithEvent(
+  transitionStatusWithEvent(
     id: string,
+    fromStatuses: ReservationStatus[],
     status: ReservationStatus,
     event: NewReservationEvent,
   ): Promise<Reservation>;
+  markNoShows(cutoff: Date, limit: number): Promise<number>;
 }
 
 export const RESERVATION_REPOSITORY = Symbol('RESERVATION_REPOSITORY');

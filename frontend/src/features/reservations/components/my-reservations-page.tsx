@@ -4,8 +4,13 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useMyReservations } from '@/features/reservations/hooks/use-my-reservations';
 import { useCancelReservation } from '@/features/reservations/hooks/use-cancel-reservation';
-import { formatSlot } from '@/shared/lib/dates';
-import { RESOURCE_TYPE_LABELS } from '@/shared/lib/constants';
+import { useCheckInReservation } from '@/features/reservations/hooks/use-check-in-reservation';
+import { formatDateTime, formatSlot } from '@/shared/lib/dates';
+import {
+  CHECK_IN_EARLY_MINUTES,
+  NO_SHOW_GRACE_MINUTES,
+  RESOURCE_TYPE_LABELS,
+} from '@/shared/lib/constants';
 import type { Reservation } from '@/shared/types/api';
 import { Card, CardContent } from '@/shared/ui/card';
 import { Button } from '@/shared/ui/button';
@@ -25,15 +30,27 @@ import { Spinner } from '@/shared/ui/spinner';
 import Link from 'next/link';
 import { buttonVariants } from '@/shared/ui/button';
 import { cn } from '@/shared/lib/utils';
-import { CalendarDaysIcon, PackageIcon, PlusIcon } from 'lucide-react';
+import { CalendarDaysIcon, CheckCircle2Icon, PackageIcon, PlusIcon } from 'lucide-react';
 
 interface ReservationCardProps {
   reservation: Reservation;
   canCancel: boolean;
+  canCheckIn: boolean;
+  checkInHint?: string;
   onCancel?: () => void;
+  onCheckIn?: () => void;
+  checkingIn?: boolean;
 }
 
-function ReservationCard({ reservation, canCancel, onCancel }: ReservationCardProps) {
+function ReservationCard({
+  reservation,
+  canCancel,
+  canCheckIn,
+  checkInHint,
+  onCancel,
+  onCheckIn,
+  checkingIn,
+}: ReservationCardProps) {
   return (
     <Card className="transition-shadow hover:shadow-md">
       <CardContent className="flex flex-wrap items-center justify-between gap-4 py-1">
@@ -49,22 +66,54 @@ function ReservationCard({ reservation, canCancel, onCancel }: ReservationCardPr
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <ReservationStatusBadge status={reservation.status} />
-          {reservation.status === 'CONFIRMED' && canCancel && onCancel ? (
-            <Button variant="destructive" size="sm" onClick={onCancel}>
-              Cancelar
-            </Button>
-          ) : null}
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <ReservationStatusBadge status={reservation.status} />
+            {canCheckIn && onCheckIn ? (
+              <Button size="sm" onClick={onCheckIn} disabled={checkingIn}>
+                {checkingIn ? <Spinner aria-label="Registrando check-in" /> : <CheckCircle2Icon />}
+                Hacer check-in
+              </Button>
+            ) : null}
+            {reservation.status === 'CONFIRMED' && canCancel && onCancel ? (
+              <Button variant="destructive" size="sm" onClick={onCancel}>
+                Cancelar
+              </Button>
+            ) : null}
+          </div>
+          {checkInHint ? <span className="text-xs text-text-muted">{checkInHint}</span> : null}
         </div>
       </CardContent>
     </Card>
   );
 }
 
+function getCheckInState(reservation: Reservation, now: number) {
+  if (!reservation.checkInRequired || reservation.status !== 'CONFIRMED') {
+    return { enabled: false };
+  }
+  const start = new Date(reservation.startAt).getTime();
+  const opensAt = start - CHECK_IN_EARLY_MINUTES * 60_000;
+  const closesAt = start + NO_SHOW_GRACE_MINUTES * 60_000;
+  if (now < opensAt) {
+    return {
+      enabled: false,
+      hint: `Check-in disponible desde ${formatDateTime(new Date(opensAt))}`,
+    };
+  }
+  if (now >= closesAt) {
+    return { enabled: false, hint: 'Ventana de check-in vencida' };
+  }
+  return {
+    enabled: true,
+    hint: `Disponible hasta ${formatDateTime(new Date(closesAt))}`,
+  };
+}
+
 export function MyReservationsPage() {
-  const { upcoming, history, loading, error, reload } = useMyReservations();
+  const { upcoming, history, loading, error, reload, now } = useMyReservations();
   const { cancel, cancellingId } = useCancelReservation();
+  const { checkIn, checkingInId } = useCheckInReservation();
   const [toCancel, setToCancel] = useState<Reservation | null>(null);
 
   async function confirmCancel() {
@@ -75,6 +124,13 @@ export function MyReservationsPage() {
     if (ok) {
       toast.success('Reserva cancelada');
       setToCancel(null);
+      void reload();
+    }
+  }
+
+  async function performCheckIn(reservation: Reservation) {
+    const ok = await checkIn(reservation.id);
+    if (ok) {
       void reload();
     }
   }
@@ -108,14 +164,24 @@ export function MyReservationsPage() {
             description="Selecciona un recurso en Disponibilidad para crear una."
           />
         ) : (
-          upcoming.map((reservation) => (
-            <ReservationCard
-              key={reservation.id}
-              reservation={reservation}
-              canCancel
-              onCancel={() => setToCancel(reservation)}
-            />
-          ))
+          upcoming.map((reservation) => {
+            const checkInState = getCheckInState(reservation, now);
+            return (
+              <ReservationCard
+                key={reservation.id}
+                reservation={reservation}
+                canCancel={
+                  reservation.status === 'CONFIRMED' &&
+                  new Date(reservation.startAt).getTime() > now
+                }
+                canCheckIn={checkInState.enabled}
+                checkInHint={checkInState.hint}
+                checkingIn={checkingInId === reservation.id}
+                onCheckIn={() => void performCheckIn(reservation)}
+                onCancel={() => setToCancel(reservation)}
+              />
+            );
+          })
         )}
       </section>
 
@@ -127,7 +193,12 @@ export function MyReservationsPage() {
           <EmptyState title="Sin historial" description="Tus reservas pasadas o canceladas aparecerán aquí." />
         ) : (
           history.map((reservation) => (
-            <ReservationCard key={reservation.id} reservation={reservation} canCancel={false} />
+            <ReservationCard
+              key={reservation.id}
+              reservation={reservation}
+              canCancel={false}
+              canCheckIn={false}
+            />
           ))
         )}
       </section>

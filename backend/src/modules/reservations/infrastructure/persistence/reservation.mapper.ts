@@ -15,6 +15,7 @@ export type ReservationRow = {
   startAt: Date;
   endAt: Date;
   status: PrismaReservationStatus;
+  checkInRequired: boolean;
   createdAt: Date;
   resource?: { name: string; type: string; site: string } | null;
   user?: { name: string } | null;
@@ -52,6 +53,7 @@ export function mapReservation(row: ReservationRow): Reservation {
     row.startAt,
     row.endAt,
     toDomainStatus(row.status),
+    row.checkInRequired,
     row.createdAt,
     row.resource?.name,
     row.resource?.type,

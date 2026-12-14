@@ -49,6 +49,9 @@ Pull request -> GitHub Actions (lint + tipos + unit + e2e + builds)
 4. En `backend-api > Settings`, generar un dominio público y activar **Wait for CI**.
 5. Crear un Project Token para `production` y guardarlo en GitHub como el secret
    `RAILWAY_TOKEN`. Nunca se escribe el token en el repositorio.
+6. Mantener `CHECK_IN_ENABLED=false` durante el primer despliegue que introduce check-in/no-show.
+   Cuando backend y frontend estén promovidos, cambiarlo a `true` y redeployar la API. Las reservas
+   anteriores permanecen exentas mediante `check_in_required=false`.
 
 La configuración crea PostgreSQL y conecta `DATABASE_URL` por la red privada. Railway inyecta
 `PORT`; la API ya escucha esa variable.
@@ -91,6 +94,7 @@ El seed es idempotente para usuarios y recursos base, pero no forma parte del CD
 | `JWT_REFRESH_TTL_DAYS` | Railway IaC             |      No | 7 días                                        |
 | `CORS_ORIGINS`         | Railway                 |      No | Orígenes frontend exactos separados por coma  |
 | `NODE_ENV`             | Railway IaC             |      No | Activa cookie `Secure; SameSite=None`         |
+| `CHECK_IN_ENABLED`     | Railway servicio API    |      No | Activa check-in para reservas nuevas          |
 | `NEXT_PUBLIC_API_URL`  | Vercel                  |      No | URL pública HTTPS de la API                   |
 | `RAILWAY_TOKEN`        | GitHub Actions          |      Sí | Plan/aplicación de infraestructura            |
 
@@ -112,3 +116,6 @@ dominios de proveedor, aunque la política de cookie anterior sigue siendo váli
   su dependencia crítica.
 - Para esta prueba basta una instancia. Antes de producción real faltan alertas, backups probados,
   rate limiting y una estrategia formal de migraciones expand/contract.
+- El job de no-shows corre cada minuto dentro de NestJS. Su transición condicional es idempotente
+  si Railway escala a más de una instancia; para mayor criticidad se movería a un scheduler durable
+  con alerta sobre el último ciclo exitoso.

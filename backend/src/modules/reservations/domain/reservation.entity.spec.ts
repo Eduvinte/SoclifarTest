@@ -9,6 +9,7 @@ const base = new Date('2026-01-05T12:00:00Z');
 const mk = (
   id: string,
   status: ReservationStatus = ReservationStatus.CONFIRMED,
+  checkInRequired = true,
 ) =>
   new Reservation(
     id,
@@ -17,6 +18,7 @@ const mk = (
     base,
     new Date(base.getTime() + 3600_000),
     status,
+    checkInRequired,
     base,
   );
 
@@ -56,6 +58,12 @@ describe('Reservation — transiciones de estado', () => {
       expect(r.status).toBe(ReservationStatus.RELEASED);
     });
 
+    it('libera una reserva con check-in', () => {
+      const r = mk('r1', ReservationStatus.CHECKED_IN);
+      r.release();
+      expect(r.status).toBe(ReservationStatus.RELEASED);
+    });
+
     it('rechaza liberar una reserva no confirmada (409)', () => {
       expect(() => mk('r1', ReservationStatus.CANCELLED).release()).toThrow(
         InvalidStateError,
@@ -63,6 +71,36 @@ describe('Reservation — transiciones de estado', () => {
       expect(() => mk('r1', ReservationStatus.RELEASED).release()).toThrow(
         InvalidStateError,
       );
+    });
+  });
+
+  describe('checkIn()', () => {
+    it('permite al dueño hacer check-in dentro de la ventana', () => {
+      const r = mk('r1');
+      r.checkIn('user-1', new Date(base.getTime() - 10 * 60_000));
+      expect(r.status).toBe(ReservationStatus.CHECKED_IN);
+    });
+
+    it('rechaza check-in ajeno, temprano o al vencer la tolerancia', () => {
+      expect(() =>
+        mk('r1').checkIn('user-2', new Date(base.getTime())),
+      ).toThrow(NotOwnerError);
+      expect(() =>
+        mk('r1').checkIn('user-1', new Date(base.getTime() - 16 * 60_000)),
+      ).toThrow(BusinessRuleViolationError);
+      expect(() =>
+        mk('r1').checkIn('user-1', new Date(base.getTime() + 15 * 60_000)),
+      ).toThrow(BusinessRuleViolationError);
+    });
+
+    it('rechaza una reserva exenta o con estado no confirmado', () => {
+      const exempt = mk('r1', ReservationStatus.CONFIRMED, false);
+      expect(() => exempt.checkIn('user-1', base)).toThrow(
+        BusinessRuleViolationError,
+      );
+      expect(() =>
+        mk('r1', ReservationStatus.CHECKED_IN).checkIn('user-1', base),
+      ).toThrow(InvalidStateError);
     });
   });
 });

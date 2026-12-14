@@ -17,13 +17,14 @@ const mk = (id: string, userId = 'user-1') =>
     slot.startAt,
     slot.endAt,
     ReservationStatus.CONFIRMED,
+    true,
     slot.startAt,
   );
 
 describe('CancelReservationUseCase', () => {
   const reservations = {
     findById: jest.fn(),
-    updateStatusWithEvent: jest.fn(),
+    transitionStatusWithEvent: jest.fn(),
   } as unknown as jest.Mocked<ReservationRepositoryPort>;
 
   const useCase = new CancelReservationUseCase(reservations);
@@ -34,14 +35,15 @@ describe('CancelReservationUseCase', () => {
 
   it('cancela la reserva propia con evento CANCELLED y actor correcto', async () => {
     reservations.findById.mockResolvedValue(mk('r1', 'user-1'));
-    reservations.updateStatusWithEvent.mockResolvedValue({
+    reservations.transitionStatusWithEvent.mockResolvedValue({
       id: 'r1',
     } as Reservation);
 
     await useCase.execute('user-1', 'r1');
 
-    expect(reservations.updateStatusWithEvent).toHaveBeenCalledWith(
+    expect(reservations.transitionStatusWithEvent).toHaveBeenCalledWith(
       'r1',
+      [ReservationStatus.CONFIRMED],
       ReservationStatus.CANCELLED,
       expect.objectContaining({
         actorUserId: 'user-1',
@@ -62,6 +64,6 @@ describe('CancelReservationUseCase', () => {
     await expect(useCase.execute('user-1', 'r1')).rejects.toThrow(
       NotOwnerError,
     );
-    expect(reservations.updateStatusWithEvent).not.toHaveBeenCalled();
+    expect(reservations.transitionStatusWithEvent).not.toHaveBeenCalled();
   });
 });

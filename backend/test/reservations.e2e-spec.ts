@@ -327,7 +327,9 @@ describe('Reservations (e2e) — flujo completo contra Postgres real', () => {
     // hay cancelaciones y liberaciones con actor registrado
     expect(events.some((e) => e.eventType === 'CANCELLED')).toBe(true);
     expect(events.some((e) => e.eventType === 'RELEASED')).toBe(true);
-    expect(events.every((e) => e.actorUserId.length > 0)).toBe(true);
+    expect(
+      events.every((e) => e.actorType === 'USER' && Boolean(e.actorUserId)),
+    ).toBe(true);
   });
 
   it('admin: vista de reservas con filtros y dashboard', async () => {

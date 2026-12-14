@@ -56,7 +56,7 @@ export class GetUtilizationUseCase {
 
   async execute(from: Date, to: Date): Promise<UtilizationResult> {
     const activeResources = await this.resources.findActive();
-    const confirmed = await this.reservations.findConfirmedInRange(from, to);
+    const blocking = await this.reservations.findBlockingInRange(from, to);
 
     const businessMinutes = this.businessMinutesBetween(from, to);
 
@@ -69,7 +69,7 @@ export class GetUtilizationUseCase {
       { reservations: number; reservedMinutes: number }
     >();
 
-    for (const row of confirmed) {
+    for (const row of blocking) {
       const clippedStart = row.startAt < from ? from : row.startAt;
       const clippedEnd = row.endAt > to ? to : row.endAt;
       const minutes = Math.max(
@@ -123,7 +123,7 @@ export class GetUtilizationUseCase {
       from,
       to,
       totals: {
-        reservations: confirmed.length,
+        reservations: blocking.length,
         reservedMinutes: totalReservedMinutes,
         businessMinutes,
         utilizationPercent: this.percent(totalReservedMinutes, businessMinutes),

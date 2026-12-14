@@ -9,7 +9,11 @@ import {
   ResourceRepositoryPort,
 } from '../../../resources/domain/resource-repository.interface';
 import { assertBusinessRules } from '../../domain/business-rules';
-import { ReservationEventType } from '../../domain/reservation.entity';
+import {
+  ReservationEventActorType,
+  ReservationEventType,
+} from '../../domain/reservation.entity';
+import { CHECK_IN_ENABLED } from '../../domain/check-in-policy';
 import {
   RESERVATION_REPOSITORY,
   ReservationRepositoryPort,
@@ -29,6 +33,8 @@ export class CreateReservationUseCase {
     private readonly reservations: ReservationRepositoryPort,
     @Inject(RESOURCE_REPOSITORY)
     private readonly resources: ResourceRepositoryPort,
+    @Inject(CHECK_IN_ENABLED)
+    private readonly checkInEnabled: boolean,
   ) {}
 
   async execute(input: CreateReservationInput) {
@@ -64,9 +70,11 @@ export class CreateReservationUseCase {
         userId: input.userId,
         startAt: input.startAt,
         endAt: input.endAt,
+        checkInRequired: this.checkInEnabled,
       },
       {
         actorUserId: input.userId,
+        actorType: ReservationEventActorType.USER,
         eventType: ReservationEventType.CREATED,
         details: {
           resourceId: input.resourceId,

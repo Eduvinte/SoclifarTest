@@ -20,13 +20,14 @@ const mk = (id: string, status = ReservationStatus.CONFIRMED) =>
     slot.startAt,
     slot.endAt,
     status,
+    true,
     slot.startAt,
   );
 
 describe('ReleaseReservationUseCase', () => {
   const reservations = {
     findById: jest.fn(),
-    updateStatusWithEvent: jest.fn(),
+    transitionStatusWithEvent: jest.fn(),
   } as unknown as jest.Mocked<ReservationRepositoryPort>;
 
   const useCase = new ReleaseReservationUseCase(reservations);
@@ -37,20 +38,32 @@ describe('ReleaseReservationUseCase', () => {
 
   it('libera la reserva con evento RELEASED y actor = admin', async () => {
     reservations.findById.mockResolvedValue(mk('r1'));
-    reservations.updateStatusWithEvent.mockResolvedValue({
+    reservations.transitionStatusWithEvent.mockResolvedValue({
       id: 'r1',
     } as Reservation);
 
     await useCase.execute('admin-1', 'r1');
 
-    expect(reservations.updateStatusWithEvent).toHaveBeenCalledWith(
+    expect(reservations.transitionStatusWithEvent).toHaveBeenCalledWith(
       'r1',
+      [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN],
       ReservationStatus.RELEASED,
       expect.objectContaining({
         actorUserId: 'admin-1',
         eventType: ReservationEventType.RELEASED,
       }),
     );
+  });
+
+  it('permite liberar una reserva con check-in', async () => {
+    reservations.findById.mockResolvedValue(
+      mk('r1', ReservationStatus.CHECKED_IN),
+    );
+    reservations.transitionStatusWithEvent.mockResolvedValue({
+      id: 'r1',
+    } as Reservation);
+
+    await expect(useCase.execute('admin-1', 'r1')).resolves.toBeDefined();
   });
 
   it('rechaza con 404 si la reserva no existe', async () => {

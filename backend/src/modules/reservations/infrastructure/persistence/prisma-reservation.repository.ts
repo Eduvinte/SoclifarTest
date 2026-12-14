@@ -4,6 +4,8 @@ import { InvalidStateError } from '../../../../shared/domain/errors';
 import { PrismaService } from '../../../../shared/infrastructure/prisma/prisma.service';
 import {
   NewReservationEvent,
+  NO_SHOW_GRACE_MINUTES,
+  ReservationEventActorType,
   ReservationStatus,
 } from '../../domain/reservation.entity';
 import {
@@ -29,6 +31,10 @@ const INCLUDE_RESOURCE_USER = {
 
 const DEFAULT_LIMIT = 1000;
 const DEFAULT_AUDIT_LIMIT = 100;
+const BLOCKING_STATUSES: ('CONFIRMED' | 'CHECKED_IN')[] = [
+  'CONFIRMED',
+  'CHECKED_IN',
+];
 
 @Injectable()
 export class PrismaReservationRepository implements ReservationRepositoryPort {
@@ -55,7 +61,7 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
     const rows = await this.prisma.reservation.findMany({
       where: {
         resourceId,
-        status: 'CONFIRMED',
+        status: { in: BLOCKING_STATUSES },
         startAt: { lt: endAt },
         endAt: { gt: startAt },
       },
@@ -72,7 +78,7 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
     const rows = await this.prisma.reservation.findMany({
       where: {
         resourceId,
-        status: 'CONFIRMED',
+        status: { in: BLOCKING_STATUSES },
         startAt: { lt: to },
         endAt: { gt: from },
       },
@@ -113,6 +119,7 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
         eventType: true,
         details: true,
         createdAt: true,
+        actorType: true,
         actor: { select: { id: true, name: true, email: true } },
         reservation: {
           select: {
@@ -133,6 +140,7 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
       id: row.id,
       reservationId: row.reservationId,
       eventType: toDomainEventType(row.eventType),
+      actorType: row.actorType as ReservationEventActorType,
       details: row.details,
       createdAt: row.createdAt,
       actor: row.actor,
@@ -149,10 +157,10 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
     }));
   }
 
-  async findConfirmedInRange(from: Date, to: Date) {
+  async findBlockingInRange(from: Date, to: Date) {
     const rows = await this.prisma.reservation.findMany({
       where: {
-        status: 'CONFIRMED',
+        status: { in: BLOCKING_STATUSES },
         startAt: { lt: to },
         endAt: { gt: from },
       },
@@ -178,6 +186,7 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
             startAt: data.startAt,
             endAt: data.endAt,
             status: 'CONFIRMED',
+            checkInRequired: data.checkInRequired,
           },
           include: INCLUDE_RESOURCE_USER,
         });
@@ -185,6 +194,7 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
           data: {
             reservationId: row.id,
             actorUserId: event.actorUserId,
+            actorType: event.actorType,
             eventType: toPrismaEventType(event.eventType),
             details: (event.details ?? {}) as Prisma.InputJsonValue,
           },
@@ -196,20 +206,26 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
     }
   }
 
-  async updateStatusWithEvent(
+  async transitionStatusWithEvent(
     id: string,
+    fromStatuses: ReservationStatus[],
     status: ReservationStatus,
     event: NewReservationEvent,
   ) {
     return this.prisma.$transaction(async (tx) => {
       // updateMany garantiza atomicidad de la transición de estado:
-      // solo transiciona si aún está CONFIRMED (evita carreras cancel vs release).
+      // solo transiciona si aún está en un estado de origen permitido.
       const result = await tx.reservation.updateMany({
-        where: { id, status: 'CONFIRMED' },
+        where: {
+          id,
+          status: { in: fromStatuses.map(toPrismaStatus) },
+        },
         data: { status: toPrismaStatus(status) },
       });
       if (result.count === 0) {
-        throw new InvalidStateError('La reserva ya no está confirmada');
+        throw new InvalidStateError(
+          'La reserva ya no está en un estado permitido para esta acción',
+        );
       }
       const row = await tx.reservation.findUniqueOrThrow({
         where: { id },
@@ -219,11 +235,60 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
         data: {
           reservationId: id,
           actorUserId: event.actorUserId,
+          actorType: event.actorType,
           eventType: toPrismaEventType(event.eventType),
           details: (event.details ?? {}) as Prisma.InputJsonValue,
         },
       });
       return mapReservation(row);
     });
+  }
+
+  async markNoShows(cutoff: Date, limit: number): Promise<number> {
+    const candidates = await this.prisma.reservation.findMany({
+      where: {
+        status: 'CONFIRMED',
+        checkInRequired: true,
+        startAt: { lte: cutoff },
+      },
+      orderBy: { startAt: 'asc' },
+      take: limit,
+      select: { id: true, startAt: true },
+    });
+
+    let transitioned = 0;
+    for (const candidate of candidates) {
+      const changed = await this.prisma.$transaction(async (tx) => {
+        const result = await tx.reservation.updateMany({
+          where: {
+            id: candidate.id,
+            status: 'CONFIRMED',
+            checkInRequired: true,
+            startAt: { lte: cutoff },
+          },
+          data: { status: 'NO_SHOW' },
+        });
+        if (result.count === 0) {
+          return false;
+        }
+        await tx.reservationEvent.create({
+          data: {
+            reservationId: candidate.id,
+            actorType: 'SYSTEM',
+            eventType: 'NO_SHOW',
+            details: {
+              deadlineAt: new Date(
+                candidate.startAt.getTime() + NO_SHOW_GRACE_MINUTES * 60_000,
+              ).toISOString(),
+            },
+          },
+        });
+        return true;
+      });
+      if (changed) {
+        transitioned += 1;
+      }
+    }
+    return transitioned;
   }
 }

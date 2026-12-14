@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAdminReservations } from '@/features/admin/hooks/use-admin-reservations';
 import { useReleaseReservation } from '@/features/admin/hooks/use-release-reservation';
 import { formatSlot } from '@/shared/lib/dates';
-import { RESOURCE_TYPE_LABELS } from '@/shared/lib/constants';
+import { RESERVATION_STATUS_LABELS, RESOURCE_TYPE_LABELS } from '@/shared/lib/constants';
 import type { ReservationStatus } from '@/shared/types/api';
 import {
   Table,
@@ -24,6 +24,15 @@ import { Spinner } from '@/shared/ui/spinner';
 
 type StatusFilter = ReservationStatus | 'ALL';
 
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'ALL', label: 'Todas' },
+  { value: 'CONFIRMED', label: RESERVATION_STATUS_LABELS.CONFIRMED },
+  { value: 'CHECKED_IN', label: RESERVATION_STATUS_LABELS.CHECKED_IN },
+  { value: 'CANCELLED', label: RESERVATION_STATUS_LABELS.CANCELLED },
+  { value: 'RELEASED', label: RESERVATION_STATUS_LABELS.RELEASED },
+  { value: 'NO_SHOW', label: RESERVATION_STATUS_LABELS.NO_SHOW },
+];
+
 export function AdminReservationsTable() {
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const { reservations, loading, error, reload } = useAdminReservations(status);
@@ -42,20 +51,15 @@ export function AdminReservationsTable() {
         <Select value={status} onValueChange={(value) => setStatus(value as StatusFilter)}>
           <SelectTrigger className="w-48">
             <SelectValue>
-              {status === 'ALL'
-                ? 'Todas'
-                : status === 'CONFIRMED'
-                  ? 'Confirmadas'
-                  : status === 'CANCELLED'
-                    ? 'Canceladas'
-                    : 'Liberadas'}
+              {STATUS_OPTIONS.find((option) => option.value === status)?.label}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">Todas</SelectItem>
-            <SelectItem value="CONFIRMED">Confirmadas</SelectItem>
-            <SelectItem value="CANCELLED">Canceladas</SelectItem>
-            <SelectItem value="RELEASED">Liberadas</SelectItem>
+            {STATUS_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -95,7 +99,7 @@ export function AdminReservationsTable() {
                     <ReservationStatusBadge status={reservation.status} />
                   </TableCell>
                   <TableCell className="text-right">
-                    {reservation.status === 'CONFIRMED' ? (
+                    {reservation.status === 'CONFIRMED' || reservation.status === 'CHECKED_IN' ? (
                       <Button
                         variant="secondary"
                         size="sm"

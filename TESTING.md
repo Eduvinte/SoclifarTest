@@ -5,7 +5,7 @@ datos, concurrencia, autorización, trazabilidad) y se declara explícitamente q
 
 ## Qué se probó
 
-### Backend — unit (47 tests, `npm test`)
+### Backend — unit (55 tests, `npm test`)
 
 Sin base de datos. Reglas puras y orquestación con puertos mockeados:
 
@@ -15,12 +15,14 @@ Sin base de datos. Reglas puras y orquestación con puertos mockeados:
   19:00, 19:00 exacto válido), fin de semana, cruce de medianoche, y **zona horaria por temporada
   (borde DST de Chile)**: abril UTC-4 y septiembre UTC-3 — una validación con offset fijo fallaría.
 - `Reservation` (máquina de estados): cancelar por dueño/ajeno (403), reserva pasada (400),
-  estado inválido (409), liberar confirmada y rechazar liberar no confirmada.
+  estado inválido (409), check-in por dueño dentro de la ventana, rechazo temprano/tardío/ajeno,
+  liberar confirmada o con check-in y rechazar estados terminales.
 - Use cases con ports mockeados: crear (evento CREATED con actor), reglas → 400, recurso
   inexistente → 404, inactivo → 400, solapamiento → 409, cancelar (ownership/404/evento),
-  liberar (404/409/evento), register (duplicado → 409), login (credenciales → 401).
+  liberar (404/409/evento), procesamiento del corte de no-shows, register (duplicado → 409),
+  login (credenciales → 401).
 
-### Backend — e2e contra Postgres real (29 tests, `npm run test:e2e`)
+### Backend — e2e contra Postgres real (32 tests, `npm run test:e2e`)
 
 Requiere `docker compose up -d db` y migraciones aplicadas. Cubre:
 
@@ -39,6 +41,10 @@ Requiere `docker compose up -d db` y migraciones aplicadas. Cubre:
 - **CONCURRENCIA (test crítico)**: 2 POST simultáneos (`Promise.all`) del mismo recurso/horario
   → exactamente **un 201 y un 409**. La garantía es la restricción EXCLUDE; el test fallaría si
   alguien la eliminara o si el mapeo `23P01 → 409` se rompiera.
+- **Check-in/no-show**: otro usuario recibe 403, el dueño registra check-in, repetirlo devuelve
+  409, `CHECKED_IN` sigue apareciendo como ocupado, el job genera `NO_SHOW` con actor `SYSTEM` y
+  el intervalo vuelve a aceptar reservas. Una carrera directa check-in vs no-show termina con
+  exactamente un estado y un evento.
 
 Nota de aislamiento: los e2e **limpian las reservas de usuarios `@demo.cl`** al iniciar cada
 suite (entorno demo). Documentado para no sorprender a quien use datos de prueba.
@@ -53,9 +59,10 @@ suite (entorno demo). Documentado para no sorprender a quien use datos de prueba
   scroll interno 08:00–19:00, encabezados fijos y selección de slot → diálogo con hora correcta
   y duración mínima seleccionable de 15 minutos.
 - En Mis reservas, la acción Cancelar se presenta solo en reservas futuras confirmadas; el
-  historial conserva estado y detalle sin ofrecer una transición que el backend rechazaría.
+  check-in se habilita solo en su ventana y el historial conserva estados terminales sin ofrecer
+  una transición que el backend rechazaría.
 - En Administración → Auditoría, se verificó la tabla de eventos, los datos de actor y propietario,
-  el orden más reciente primero y el filtro por creación, cancelación o liberación.
+  el orden más reciente primero, actor Sistema para automatizaciones y filtros para los cinco tipos.
 - Selector de fecha verificado abierto sobre la grilla, incluyendo navegación entre meses; la
   capa flotante permanece por encima del encabezado sticky.
 - Layout autenticado comprobado en escritorio y viewport móvil de 390 × 844 CSS px, sin overflow

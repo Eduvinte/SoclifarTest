@@ -10,6 +10,7 @@ import {
 import { CurrentUser } from '../../auth/presentation/decorators';
 import { User } from '../../auth/domain/user.entity';
 import { CancelReservationUseCase } from '../application/use-cases/cancel-reservation.use-case';
+import { CheckInReservationUseCase } from '../application/use-cases/check-in-reservation.use-case';
 import { CreateReservationUseCase } from '../application/use-cases/create-reservation.use-case';
 import { GetMyReservationsUseCase } from '../application/use-cases/get-my-reservations.use-case';
 import { CreateReservationDto } from './dto/create-reservation.dto';
@@ -20,6 +21,7 @@ export class ReservationsController {
     private readonly createReservation: CreateReservationUseCase,
     private readonly getMyReservations: GetMyReservationsUseCase,
     private readonly cancelReservation: CancelReservationUseCase,
+    private readonly checkInReservation: CheckInReservationUseCase,
   ) {}
 
   @Post()
@@ -41,5 +43,11 @@ export class ReservationsController {
   @HttpCode(200)
   cancel(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
     return this.cancelReservation.execute(user.id, id);
+  }
+
+  @Post(':id/check-in')
+  @HttpCode(200)
+  checkIn(@CurrentUser() user: User, @Param('id', ParseUUIDPipe) id: string) {
+    return this.checkInReservation.execute(user.id, id);
   }
 }

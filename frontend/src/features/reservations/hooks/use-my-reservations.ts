@@ -8,9 +8,7 @@ export function useMyReservations() {
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // El reloj solo se lee en el cliente (Next bloquea Date.now() en prerender).
-  const now = typeof window === 'undefined' ? 0 : Date.now();
+  const [now, setNow] = useState(0);
 
   const fetchData = useCallback(async () => {
     try {
@@ -34,6 +32,14 @@ export function useMyReservations() {
     };
   }, [fetchData]);
 
+  useEffect(() => {
+    // Next no permite leer el reloj durante prerender; se actualiza solo en cliente.
+    const updateClock = () => setNow(Date.now());
+    updateClock();
+    const interval = window.setInterval(updateClock, 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
   const reload = useCallback(async () => {
     setLoading(true);
     await fetchData();
@@ -41,11 +47,21 @@ export function useMyReservations() {
   }, [fetchData]);
 
   const upcoming = reservations
-    .filter((r) => r.status === 'CONFIRMED' && new Date(r.startAt).getTime() > now)
+    .filter(
+      (r) =>
+        (r.status === 'CONFIRMED' || r.status === 'CHECKED_IN') &&
+        new Date(r.endAt).getTime() > now,
+    )
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
   const history = reservations
-    .filter((r) => !(r.status === 'CONFIRMED' && new Date(r.startAt).getTime() > now))
+    .filter(
+      (r) =>
+        !(
+          (r.status === 'CONFIRMED' || r.status === 'CHECKED_IN') &&
+          new Date(r.endAt).getTime() > now
+        ),
+    )
     .sort((a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime());
 
-  return { reservations, upcoming, history, loading, error, reload };
+  return { reservations, upcoming, history, loading, error, reload, now };
 }

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { NotFoundError } from '../../../../shared/domain/errors';
 import {
   ReservationEventType,
+  ReservationEventActorType,
   ReservationStatus,
 } from '../../domain/reservation.entity';
 import {
@@ -22,11 +23,13 @@ export class ReleaseReservationUseCase {
       throw new NotFoundError('La reserva no existe');
     }
     reservation.release();
-    return this.reservations.updateStatusWithEvent(
+    return this.reservations.transitionStatusWithEvent(
       reservationId,
+      [ReservationStatus.CONFIRMED, ReservationStatus.CHECKED_IN],
       ReservationStatus.RELEASED,
       {
         actorUserId: adminUserId,
+        actorType: ReservationEventActorType.USER,
         eventType: ReservationEventType.RELEASED,
       },
     );
