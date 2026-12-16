@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useAdminReservations } from '@/features/admin/hooks/use-admin-reservations';
 import { useReleaseReservation } from '@/features/admin/hooks/use-release-reservation';
-import { formatSlot } from '@/shared/lib/dates';
+import { formatDateTime, formatSlot } from '@/shared/lib/dates';
 import { RESERVATION_STATUS_LABELS, RESOURCE_TYPE_LABELS } from '@/shared/lib/constants';
 import type { ReservationStatus } from '@/shared/types/api';
 import {
@@ -15,7 +15,7 @@ import {
   TableRow,
 } from '@/shared/ui/table';
 import { Button } from '@/shared/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Alert } from '@/shared/ui/alert';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -49,17 +49,19 @@ export function AdminReservationsTable() {
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Select value={status} onValueChange={(value) => setStatus(value as StatusFilter)}>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-48" aria-label="Filtrar reservas por estado">
             <SelectValue>
               {STATUS_OPTIONS.find((option) => option.value === status)?.label}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {STATUS_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {STATUS_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </div>
@@ -78,6 +80,7 @@ export function AdminReservationsTable() {
                 <TableHead>Recurso</TableHead>
                 <TableHead>Usuario</TableHead>
                 <TableHead>Horario</TableHead>
+                <TableHead aria-sort="descending">Creada</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
@@ -94,6 +97,9 @@ export function AdminReservationsTable() {
                   <TableCell>{reservation.userName ?? '—'}</TableCell>
                   <TableCell className="tabular-nums">
                     {formatSlot(reservation.startAt, reservation.endAt)}
+                  </TableCell>
+                  <TableCell className="tabular-nums">
+                    <time dateTime={reservation.createdAt}>{formatDateTime(reservation.createdAt)}</time>
                   </TableCell>
                   <TableCell>
                     <ReservationStatusBadge status={reservation.status} />

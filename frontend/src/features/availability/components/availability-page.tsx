@@ -159,7 +159,7 @@ export function AvailabilityPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="grid min-h-[calc(100vh-11rem)] place-items-center py-8">
+      <div className="grid flex-1 place-items-center">
         <Card className="w-full max-w-2xl text-center shadow-md">
           <CardHeader className="items-center gap-3 px-6 pt-4">
             <span className="flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary">

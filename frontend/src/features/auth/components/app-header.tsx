@@ -41,12 +41,7 @@ export function AppHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
-        <div
-          className={cn(
-            'flex min-h-16 items-center justify-between gap-4 px-4 md:px-8',
-            isAuthenticated ? '' : 'mx-auto max-w-[1440px]',
-          )}
-        >
+        <div className="flex min-h-16 items-center justify-between gap-4 px-4 md:px-8 2xl:px-12">
           <Link href="/" className="flex items-center gap-3" aria-label="Soclifar Reservas">
             <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
               <CalendarDaysIcon className="size-5" aria-hidden="true" />
@@ -120,7 +115,7 @@ export function AppHeader() {
       {isAuthenticated ? (
         <aside
           data-app-sidebar
-          className="fixed inset-y-0 left-0 top-16 z-30 hidden w-64 flex-col border-r border-border bg-surface px-4 py-5 md:flex"
+          className="fixed inset-y-0 left-0 top-16 z-30 hidden w-(--app-sidebar-width) flex-col border-r border-border bg-surface px-4 py-5 md:flex"
         >
           <nav className="flex flex-col gap-1" aria-label="Navegación principal">
             <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">

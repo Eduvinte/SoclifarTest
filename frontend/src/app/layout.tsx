@@ -22,7 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className="flex min-h-full flex-col">
         <AuthProvider>
           <AppHeader />
-          <main className="app-main mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 transition-[margin,width] md:px-8 md:py-8">
+          <main className="app-main flex w-full min-w-0 flex-1 flex-col px-4 py-6 transition-[margin,width] md:px-8 md:py-8 2xl:px-12">
             {children}
           </main>
         </AuthProvider>

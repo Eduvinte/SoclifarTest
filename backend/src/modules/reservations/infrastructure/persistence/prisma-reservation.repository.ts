@@ -100,7 +100,7 @@ export class PrismaReservationRepository implements ReservationRepositoryPort {
         ...(filter.to ? { endAt: { lte: filter.to } } : {}),
       },
       include: INCLUDE_RESOURCE_USER,
-      orderBy: { startAt: 'asc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: DEFAULT_LIMIT,
     });
     return rows.map(mapReservation);

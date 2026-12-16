@@ -81,7 +81,7 @@ export function SlotGrid({ columns, onSelect, selected, activeDate }: SlotGridPr
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
       <div
-        className="max-h-[min(62vh,620px)] overflow-auto overscroll-contain [scrollbar-gutter:stable]"
+        className="max-h-[62dvh] overflow-auto overscroll-contain [scrollbar-gutter:stable] xl:max-h-[max(24rem,calc(100dvh-26.5rem))]"
         role="region"
         aria-label="Calendario de disponibilidad"
         tabIndex={0}
@@ -126,7 +126,7 @@ export function SlotGrid({ columns, onSelect, selected, activeDate }: SlotGridPr
                   <span
                     key={slot.startAt.toISOString()}
                     className={cn(
-                      'absolute left-0 w-full pr-3 text-right text-[11px] font-medium tabular-nums text-text-muted',
+                      'absolute left-0 w-full pr-3 text-right text-xs font-medium tabular-nums text-foreground',
                       row === 0 ? 'translate-y-0' : '-translate-y-1/2',
                     )}
                     style={{ top: row === 0 ? 4 : row * ROW_HEIGHT }}
@@ -137,7 +137,7 @@ export function SlotGrid({ columns, onSelect, selected, activeDate }: SlotGridPr
               )}
               {columns[0]?.slots.length ? (
                 <span
-                  className="absolute bottom-0 left-0 w-full pr-3 text-right text-[11px] font-medium tabular-nums text-text-muted"
+                  className="absolute bottom-0 left-0 w-full pr-3 text-right text-xs font-medium tabular-nums text-foreground"
                 >
                   {localTimeOf(columns[0].slots[columns[0].slots.length - 1].endAt)}
                 </span>

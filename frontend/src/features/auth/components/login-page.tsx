@@ -22,7 +22,7 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-[calc(100vh-4rem)] place-items-center py-6">
+    <div className="grid flex-1 place-items-center">
       <Card className="w-full max-w-md shadow-md">
         <CardHeader className="items-center pb-2 text-center">
           <Link href="/" className="mb-3 flex items-center gap-2 text-lg font-bold tracking-tight">

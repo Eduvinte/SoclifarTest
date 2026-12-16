@@ -36,8 +36,9 @@ Requiere `docker compose up -d db` y migraciones aplicadas. Cubre:
   ajenas, transición ilegal (cancelar cancelada) 409, fin de semana rechazado, admin libera y
   **el horario queda libre**, auditoría: cada transición registra `ReservationEvent` con actor,
   endpoint de auditoría visible para ADMIN y denegado a USER, filtro por tipo de evento, admin
-  lista reservas con filtros + dashboard, admin crea/actualiza/desactiva recursos (desactivado no
-  reservable), USER sin rol admin → 403.
+  lista reservas por fecha de creación descendente, aplica filtros y consulta el dashboard.
+  Admin crea, actualiza y desactiva recursos. Un recurso desactivado no admite reservas. USER sin
+  rol admin → 403.
 - **CONCURRENCIA (test crítico)**: 2 POST simultáneos (`Promise.all`) del mismo recurso/horario
   → exactamente **un 201 y un 409**. La garantía es la restricción EXCLUDE; el test fallaría si
   alguien la eliminara o si el mapeo `23P01 → 409` se rompiera.
@@ -65,8 +66,10 @@ suite (entorno demo). Documentado para no sorprender a quien use datos de prueba
   el orden más reciente primero, actor Sistema para automatizaciones y filtros para los cinco tipos.
 - Selector de fecha verificado abierto sobre la grilla, incluyendo navegación entre meses; la
   capa flotante permanece por encima del encabezado sticky.
-- Layout autenticado comprobado en escritorio y viewport móvil de 390 × 844 CSS px, sin overflow
-  horizontal del documento. Consola del navegador revisada sin errores ni advertencias vigentes.
+- En Chrome se comprobaron acceso, registro, disponibilidad, mis reservas y administración a
+  2560 × 1440, 1920 × 1080 y 390 × 844 CSS px, con scroll horizontal contenido en la grilla o
+  en las tablas de móvil. El aviso de confirmación conservó legibilidad con el navegador en
+  tema oscuro y un contraste de 4,97:1 para el horario sobre el fondo blanco.
 
 ## Qué NO se probó (y por qué)
 

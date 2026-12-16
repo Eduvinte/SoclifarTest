@@ -66,7 +66,8 @@ También puedes registrarte desde la UI (`/registro`), el rol nuevo es `USER`.
 2. **Mis reservas** (`/mis-reservas`): próximas e históricas, cancelar reservas futuras propias y
    hacer check-in desde 15 minutos antes hasta 15 minutos después del inicio.
 3. **Administración** (`/admin`, solo rol ADMIN): gestionar recursos (crear/editar/activar-desactivar),
-   filtrar reservas por estado, liberar reservas y consultar el dashboard de utilización (horas
+   ver las reservas de la más reciente a la más antigua por fecha de creación, filtrar por estado,
+   liberar reservas y consultar el dashboard de utilización (horas
    confirmadas, % ocupación, top recursos y desglose por tipo). La pestaña Auditoría muestra quién
    creó, registró, canceló, liberó o marcó como no-show una reserva y cuándo ocurrió.
 

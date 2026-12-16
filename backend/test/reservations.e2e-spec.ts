@@ -337,7 +337,11 @@ describe('Reservations (e2e) — flujo completo contra Postgres real', () => {
       .get(`/admin/reservations?resourceId=${resourceId}`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(list.status).toBe(200);
-    expect(list.body.length).toBeGreaterThan(0);
+    const creationTimes = list.body.map((row: { createdAt: string }) =>
+      Date.parse(row.createdAt),
+    ) as number[];
+    expect(new Set(creationTimes).size).toBeGreaterThan(1);
+    expect(creationTimes).toEqual([...creationTimes].sort((a, b) => b - a));
 
     const audit = await api()
       .get('/admin/reservations/events')
